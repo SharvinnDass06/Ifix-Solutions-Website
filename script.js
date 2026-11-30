@@ -14,7 +14,7 @@ const safeSocialUrl = (kind, v) => {
   catch (e) { return ''; }
 };
 
-let allProducts = [], filtered = [], currentPage = 1;
+let allProducts = [], filtered = [], currentPage = 1, activeSub = '';
 let allReviews = [], reviewsShown = 0;
 let cart = [];
 try { cart = JSON.parse(localStorage.getItem('ifix_cart')) || []; } catch (e) { cart = []; }
@@ -81,18 +81,40 @@ async function loadProducts() {
   } finally { clearTimeout(slow); }
 }
 
+// Sub-categories (for example Accessories > Mouse, Keyboard, Headphones) come from the products themselves.
+// The filter buttons only appear when the chosen category has products with a subcategory.
+const subOf = p => String(p.subcategory || '').trim();
+function renderSubChips(category) {
+  const box = $('#subcategoryChips'); if (!box) return;
+  const catLow = String(category || 'all').toLowerCase(), subs = new Map(); let inCat = 0;
+  if (catLow !== 'all') for (const p of allProducts) {
+    if (String(p.category || '').toLowerCase() !== catLow) continue;
+    inCat++;
+    const s = subOf(p); if (!s) continue;
+    const e = subs.get(s.toLowerCase()) || { label: s, n: 0 }; e.n++; subs.set(s.toLowerCase(), e);
+  }
+  if (!subs.size) { box.hidden = true; box.innerHTML = ''; activeSub = ''; return; }
+  if (activeSub && !subs.has(activeSub.toLowerCase())) activeSub = '';
+  const chip = (label, n, value) => `<button type="button" class="subchip${activeSub.toLowerCase() === value.toLowerCase() ? ' active' : ''}" data-sub="${esc(value)}" aria-pressed="${activeSub.toLowerCase() === value.toLowerCase()}">${esc(label)} <span>${n}</span></button>`;
+  box.innerHTML = chip(`All ${category}`, inCat, '') + [...subs.values()].sort((a, b) => a.label.localeCompare(b.label)).map(e => chip(e.label, e.n, e.label)).join('');
+  box.hidden = false;
+}
+
 function applyFilters(resetPage = true) {
   if (resetPage) currentPage = 1;
   const q = ($('#catalogSearch')?.value || '').toLowerCase().trim();
   const cat = ($('#categoryFilter')?.value || 'all').toLowerCase();
   const cond = ($('#conditionFilter')?.value || 'all').toLowerCase();
   const condOn = cond !== 'all';
+  renderSubChips($('#categoryFilter')?.value || 'all');
+  const sub = activeSub.toLowerCase();
 
   filtered = allProducts.filter(p => {
     const name = (p.name || '').toLowerCase(), pc = (p.category || '').toLowerCase();
     const pcond = String(p.condition || p.condition_type || '').toLowerCase();
-    return (name.includes(q) || pc.includes(q))
+    return (name.includes(q) || pc.includes(q) || subOf(p).toLowerCase().includes(q))
       && (cat === 'all' || pc === cat)
+      && (!sub || subOf(p).toLowerCase() === sub)
       && (!condOn || pcond.includes(cond.split(/[ /-]/)[0]));
   });
   const sort = $('#sortSelect')?.value || 'default';
@@ -129,7 +151,7 @@ function productCard(p) {
   return `<div class="product-card">${saleBadge(p)}${img}
     <div class="product-info">
       <h3 class="product-title"${open}>${esc(p.name)}</h3>
-      <p class="product-specs">${esc(p.category)}${condTag(p)}</p>
+      <p class="product-specs">${esc(p.category)}${subOf(p) ? ' &middot; ' + esc(subOf(p)) : ''}${condTag(p)}</p>
       <div class="product-bottom">
         ${priceHtml(p)}
         <div class="product-actions${has ? ' two' : ''}">
@@ -150,7 +172,7 @@ function openProduct(id) {
     <div class="pd-img">${saleBadge(p)}${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}">` : '<i class="fa-solid fa-laptop" aria-hidden="true"></i>'}</div>
     <div class="pd-body">
       <h2 id="pdTitle">${esc(p.name)}</h2>
-      <p class="product-specs">${esc(p.category)}${condTag(p)}</p>
+      <p class="product-specs">${esc(p.category)}${subOf(p) ? ' &middot; ' + esc(subOf(p)) : ''}${condTag(p)}</p>
       ${priceHtml(p, 'pd-price')}
       ${rows ? `<table class="spec-table"><tbody>${rows}</tbody></table>` : ''}
       ${st.text ? `<div class="stock ${st.lowClass ? 'low' : ''}">${st.text}</div>` : ''}
@@ -203,11 +225,13 @@ function setupFilters() {
   catalog.addEventListener('input', () => { header.value = catalog.value; applyFilters(); });
   header.addEventListener('keydown', e => { if (e.key === 'Enter') goToCatalog(); });
   $('.search-btn').addEventListener('click', goToCatalog);
-  ['#categoryFilter', '#conditionFilter', '#sortSelect'].forEach(s => $(s).addEventListener('change', () => applyFilters()));
+  $('#categoryFilter').addEventListener('change', () => { activeSub = ''; applyFilters(); });
+  ['#conditionFilter', '#sortSelect'].forEach(s => $(s).addEventListener('change', () => applyFilters()));
+  $('#subcategoryChips').addEventListener('click', e => { const b = e.target.closest('.subchip'); if (b) { activeSub = b.dataset.sub; applyFilters(); } });
 
   // Category cards on the home page pre-select the filter
   $$('[data-category]').forEach(c => c.addEventListener('click', () => {
-    $('#categoryFilter').value = c.dataset.category; applyFilters();
+    $('#categoryFilter').value = c.dataset.category; activeSub = ''; applyFilters();
   }));
 
   document.addEventListener('click', e => {

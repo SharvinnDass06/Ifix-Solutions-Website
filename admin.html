@@ -222,6 +222,7 @@ select.edit{width:132px;padding:8px 6px;text-align:left}
                         <div class="field"><label for="condition_type">Condition</label>
                             <select id="condition_type"><option value="">Not specified</option><option value="Brand New">Brand New</option><option value="Refurbished">Refurbished</option></select>
                         </div>
+                        <div class="field span-2"><label for="subcategory">Subcategory (optional)</label><input type="text" id="subcategory" list="subcategoryList" maxlength="60" placeholder="e.g. Mouse, Keyboard, Headphones" autocomplete="off"><datalist id="subcategoryList"><option value="Mouse"><option value="Keyboard"><option value="Earphones"><option value="Headphones"><option value="Gaming controller"><option value="Webcam"><option value="Speaker"><option value="Microphone"><option value="Charger and cable"><option value="Laptop bag"><option value="Mouse pad"><option value="Flash drive"><option value="Other"></datalist><p class="photo-note" style="margin-top:6px">Customers see these as filter buttons when they open the category, for example Accessories &rarr; Mouse. Type the same name every time so products group together.</p></div>
                         <div class="field"><label for="price">Price (RM)</label><input type="number" step="0.01" min="0" id="price" required placeholder="e.g. 1500.00"></div>
                         <div class="field"><label for="stock_quantity">Stock quantity</label><input type="number" min="0" id="stock_quantity" required placeholder="e.g. 10"></div>
                         <div class="field"><label for="discount_percent">Discount % (optional)</label><input type="number" id="discount_percent" min="0" max="90" step="1" placeholder="e.g. 10"></div>
@@ -256,6 +257,7 @@ select.edit{width:132px;padding:8px 6px;text-align:left}
                     <select id="productCategoryFilter" aria-label="Filter by category"><option value="">All categories</option></select>
                 </div>
                 <div id="admin-product-list"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+                <div class="more-row"><button class="btn btn-ghost" id="productsMoreBtn" hidden>Show more products</button></div>
             </section>
         </div>
 
@@ -363,6 +365,7 @@ select.edit{width:132px;padding:8px 6px;text-align:left}
             <section class="card">
                 <div class="card-head"><h2>All reviews</h2><button class="btn btn-ghost btn-sm" data-act="refresh-reviews"><i class="fa-solid fa-rotate"></i> Refresh</button></div>
                 <div id="admin-review-list"><div class="skeleton"></div><div class="skeleton"></div></div>
+                <div class="more-row"><button class="btn btn-ghost" id="reviewsMoreBtn" hidden>Show more reviews</button></div>
             </section>
             <section class="card">
                 <div class="card-head"><h2>Google link and rating</h2></div>
@@ -466,7 +469,8 @@ form.addEventListener('submit', async e => {
         name: $('#name').value.trim(), category: $('#category').value.trim(), price: $('#price').value,
         stock_quantity: $('#stock_quantity').value, image_url: $('#image_url').value.trim(),
         condition_type: $('#condition_type').value, specs: readSpecInputs($('#addSpecs')),
-        discount_percent: $('#discount_percent').value, sale_ends: $('#sale_ends').value
+        discount_percent: $('#discount_percent').value, sale_ends: $('#sale_ends').value,
+        subcategory: $('#subcategory').value.trim()
     };
     try {
         const r = await api('/api/products', { method: 'POST', body: JSON.stringify(body) });
@@ -499,22 +503,25 @@ async function loadProducts() {
         list.innerHTML = '<div class="empty">Could not load products. The server may be waking up.<br><button class="btn btn-sm" data-act="refresh-products">Try again</button></div>';
     }
 }
+let productsShown = 10, reviewsShown = 10;
 function renderProducts() {
     const q = $('#productSearch').value.toLowerCase().trim(), cat = $('#productCategoryFilter').value;
     const items = productsCache.filter(p => (!cat || p.category === cat) &&
-        ((p.name || '').toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q)));
-    $('#admin-product-list').innerHTML = items.length ? items.map(p => {
+        ((p.name || '').toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q) || (p.subcategory || '').toLowerCase().includes(q)));
+    const pmore = $('#productsMoreBtn'); pmore.hidden = items.length <= productsShown; pmore.textContent = `Show more products (${Math.max(items.length - productsShown, 0)} more)`;
+    $('#admin-product-list').innerHTML = items.length ? items.slice(0, productsShown).map(p => {
         const stock = Number(p.stock_quantity), cond = p.condition_type || '', specs = parseSpecs(p), nSpecs = Object.keys(specs).length;
         const sale = Number(p.discount_percent) || 0, saleLive = p.sale_price !== null && p.sale_price !== undefined;
         const saleTag = saleLive ? `<span class="tag sale">-${sale}% &middot; RM ${esc(p.sale_price)}</span>` : sale > 0 ? '<span class="tag off">Sale ended</span>' : '';
         const tag = stock <= 0 ? '<span class="tag out">Out of stock</span>' : stock <= LOW_STOCK ? '<span class="tag">Low stock</span>' : '';
         return `<div class="row" data-id="${esc(p.id)}">
             ${p.image_url ? `<img src="${esc(p.image_url)}" class="thumb" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<div class="thumb"></div>'}
-            <div class="row-main"><strong>${esc(p.name)}</strong>${tag}${saleTag}<br><small>${esc(p.category || 'General')}${cond ? ' &middot; ' + esc(cond) : ''}</small></div>
+            <div class="row-main"><strong>${esc(p.name)}</strong>${tag}${saleTag}<br><small>${esc(p.category || 'General')}${p.subcategory ? ' &rsaquo; ' + esc(p.subcategory) : ''}${cond ? ' &middot; ' + esc(cond) : ''}</small></div>
             <div class="row-edit">
                 <label>RM <input type="number" step="0.01" min="0" class="edit" data-f="price" value="${esc(p.price)}"></label>
                 <label>Stock <input type="number" min="0" class="edit" data-f="stock" value="${esc(p.stock_quantity)}"></label>
                 <label>Condition <select class="edit" data-f="condition"><option value=""${!cond ? ' selected' : ''}>Not set</option><option value="Brand New"${cond === 'Brand New' ? ' selected' : ''}>Brand New</option><option value="Refurbished"${cond === 'Refurbished' ? ' selected' : ''}>Refurbished</option></select></label>
+                <label>Type <input type="text" class="edit" data-f="subcategory" list="subcategoryList" maxlength="60" value="${esc(p.subcategory || '')}" placeholder="e.g. Mouse" style="width:130px"></label>
                 <button class="btn btn-sm btn-ghost" data-act="toggle-sale">Sale${sale ? ' (-' + sale + '%)' : ''}</button>
                 <button class="btn btn-sm btn-ghost" data-act="toggle-specs">Specs${nSpecs ? ' (' + nSpecs + ')' : ''}</button>
                 <button class="btn btn-sm btn-success" data-act="save-product">Save</button>
@@ -531,8 +538,9 @@ function renderProducts() {
             <div class="specs-panel" hidden><div class="spec-grid">${specInputs(specs)}</div><div class="specs-actions"><button class="btn btn-sm btn-success" data-act="save-specs">Save specs</button></div></div></div>`;
     }).join('') : `<div class="empty">${productsCache.length ? 'No products match your search.' : 'No products yet. Add your first one above.'}</div>`;
 }
-$('#productSearch').addEventListener('input', renderProducts);
-$('#productCategoryFilter').addEventListener('change', renderProducts);
+$('#productSearch').addEventListener('input', () => { productsShown = 10; renderProducts(); });
+$('#productCategoryFilter').addEventListener('change', () => { productsShown = 10; renderProducts(); });
+$('#productsMoreBtn').addEventListener('click', () => { productsShown += 10; renderProducts(); });
 
 async function saveProduct(row, btn) {
     const p = productsCache.find(x => String(x.id) === row.dataset.id); if (!p) return;
@@ -541,7 +549,7 @@ async function saveProduct(row, btn) {
     btn.disabled = true;
     try {
         const r = await api(`/api/products/${p.id}`, { method: 'PUT', body: JSON.stringify({
-            name: p.name, category: p.category, price, stock_quantity: stock, image_url: p.image_url || '', condition_type: $('[data-f="condition"]', row).value }) });
+            name: p.name, category: p.category, price, stock_quantity: stock, image_url: p.image_url || '', condition_type: $('[data-f="condition"]', row).value, subcategory: $('[data-f="subcategory"]', row).value.trim() }) });
         r.success ? (say('Product updated'), loadProducts()) : say('Failed to update product', true);
     } catch (err) { console.error(err); say('Server error while updating', true); }
     finally { btn.disabled = false; }
@@ -698,7 +706,8 @@ async function loadReviews() {
     }
 }
 function renderReviews() {
-    $('#admin-review-list').innerHTML = reviewsCache.length ? reviewsCache.map(r => {
+    const rmore = $('#reviewsMoreBtn'); rmore.hidden = reviewsCache.length <= reviewsShown; rmore.textContent = `Show more reviews (${Math.max(reviewsCache.length - reviewsShown, 0)} more)`;
+    $('#admin-review-list').innerHTML = reviewsCache.length ? reviewsCache.slice(0, reviewsShown).map(r => {
         const date = timeAgo(r.review_date);
         const name = String(r.reviewer_name || '');
         return `<div class="row" data-id="${esc(r.id)}">
@@ -713,6 +722,7 @@ function renderReviews() {
             </div></div>`;
     }).join('') : '<div class="empty">No reviews yet. Add your first real customer review above.</div>';
 }
+$('#reviewsMoreBtn').addEventListener('click', () => { reviewsShown += 10; renderReviews(); });
 const isPhoto = v => typeof v === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(v);
 let reviewPhoto = null, reviewPhotoChanged = false;
 function showReviewPhoto() {

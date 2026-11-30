@@ -1,4 +1,4 @@
-/* ===/* ==========================================
+/* ==========================================
    1. TOKENS & BASE (RED / BLACK / WHITE)
    ========================================== */
 :root {
@@ -536,3 +536,15 @@ html { overflow-anchor: none; }
    ========================================== */
 .customer-track .photo-card { position: relative; }
 .photo-caption { position: absolute; left: 2px; right: 2px; bottom: 2px; padding: 26px 14px 12px; border-radius: 0 0 12px 12px; background: linear-gradient(to top, rgba(15,23,42,.8), rgba(15,23,42,0)); color: #fff; font-size: .9rem; font-weight: 600; pointer-events: none; }
+
+/* ==========================================
+   24. SUBCATEGORY BUTTONS (Accessories > Mouse, Keyboard ...)
+   ========================================== */
+.subcat-chips { display: flex; flex-wrap: wrap; gap: 10px; margin: -6px 0 24px; }
+.subchip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border: 1px solid var(--border-color); border-radius: 999px; background: #fff; color: var(--text-dark); font-size: .92rem; font-weight: 600; cursor: pointer; transition: border-color .2s, color .2s, background .2s, transform .15s; }
+.subchip span { min-width: 22px; padding: 0 6px; border-radius: 999px; background: #f1f5f9; color: var(--text-muted); font-size: .78rem; text-align: center; transition: background .2s, color .2s; }
+.subchip:hover { border-color: var(--primary); color: var(--primary); }
+.subchip:active { transform: scale(.96); }
+.subchip.active { border-color: var(--primary); background: var(--primary); color: #fff; }
+.subchip.active span { background: rgba(255,255,255,.25); color: #fff; }
+@media (max-width: 640px) { .subcat-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 8px; -webkit-overflow-scrolling: touch; } .subchip { flex-shrink: 0; } }
