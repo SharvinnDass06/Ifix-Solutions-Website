@@ -610,3 +610,21 @@ function setupFooter() {
   });
   const col = $('#followCol'); if (col) col.hidden = !any;
 }
+// "Shop by category" row: left / right arrows slide the cards
+(function initCategoryCarousel() {
+  const run = () => {
+    const track = document.getElementById('catTrack'), prev = document.querySelector('.cat-prev'), next = document.querySelector('.cat-next');
+    if (!track || !prev || !next) return;
+    const step = () => { const c = track.querySelector('.cat-card'); return c ? c.getBoundingClientRect().width + 20 : 260; };
+    const update = () => {
+      prev.disabled = track.scrollLeft <= 4;
+      next.disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
+    };
+    prev.addEventListener('click', () => track.scrollBy({ left: -step() * 2, behavior: 'smooth' }));
+    next.addEventListener('click', () => track.scrollBy({ left: step() * 2, behavior: 'smooth' }));
+    track.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    update();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+})();
