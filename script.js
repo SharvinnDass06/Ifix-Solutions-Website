@@ -83,10 +83,40 @@ async function loadProducts() {
 
 // Sub-categories (for example Accessories > Mouse, Keyboard, Headphones) come from the products themselves.
 // The filter buttons only appear when the chosen category has products with a subcategory.
+// Ready-made categories and their types. Add or rename them here (keep the same spelling in admin.html).
+const CATEGORY_TYPES = {
+  "Printers & Ink": [
+    "Printers",
+    "Ink Cartridges & Bottles",
+    "Paper & Supplies"
+  ],
+  "Peripherals & Input Devices": [
+    "Mice",
+    "Keyboards & Combos",
+    "Audio & Speakers"
+  ],
+  "Laptop Accessories & Cooling": [
+    "Cooling Pads & Stands",
+    "Laptop Protection"
+  ],
+  "Cables, Adapters & Power": [
+    "Display & Computer Cables",
+    "Networking Cables",
+    "Phone & USB Cables",
+    "Chargers & Power"
+  ],
+  "Storage & Readers": [
+    "Flash Drives & Memory Cards",
+    "External Hard Drives",
+    "Card Readers & Hubs"
+  ]
+};
 const subOf = p => String(p.subcategory || '').trim();
 function renderSubChips(category) {
   const box = $('#subcategoryChips'); if (!box) return;
   const catLow = String(category || 'all').toLowerCase(), subs = new Map(); let inCat = 0;
+  const preset = Object.entries(CATEGORY_TYPES).find(([k]) => k.toLowerCase() === catLow);
+  if (preset) for (const t of preset[1]) subs.set(t.toLowerCase(), { label: t, n: 0 });
   if (catLow !== 'all') for (const p of allProducts) {
     if (String(p.category || '').toLowerCase() !== catLow) continue;
     inCat++;
@@ -96,7 +126,7 @@ function renderSubChips(category) {
   if (!subs.size) { box.hidden = true; box.innerHTML = ''; activeSub = ''; return; }
   if (activeSub && !subs.has(activeSub.toLowerCase())) activeSub = '';
   const chip = (label, n, value) => `<button type="button" class="subchip${activeSub.toLowerCase() === value.toLowerCase() ? ' active' : ''}" data-sub="${esc(value)}" aria-pressed="${activeSub.toLowerCase() === value.toLowerCase()}">${esc(label)} <span>${n}</span></button>`;
-  box.innerHTML = chip(`All ${category}`, inCat, '') + [...subs.values()].sort((a, b) => a.label.localeCompare(b.label)).map(e => chip(e.label, e.n, e.label)).join('');
+  box.innerHTML = chip(`All ${category}`, inCat, '') + [...subs.values()].sort((a, b) => preset ? 0 : a.label.localeCompare(b.label)).map(e => chip(e.label, e.n, e.label)).join('');
   box.hidden = false;
 }
 

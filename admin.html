@@ -217,7 +217,7 @@ select.edit{width:132px;padding:8px 6px;text-align:left}
                         <div class="field span-2"><label for="name">Product name</label><input type="text" id="name" required placeholder="e.g. Dell Inspiron 15"></div>
                         <div class="field"><label for="category">Category</label>
                             <input type="text" id="category" list="categoryList" required placeholder="e.g. Laptop, RAM, Accessories" autocomplete="off">
-                            <datalist id="categoryList"><option value="Laptop"><option value="Desktop PC"><option value="RAM"><option value="SSD / Storage"><option value="Accessories"></datalist>
+                            <datalist id="categoryList"><option value="Laptop"><option value="Desktop PC"><option value="RAM"><option value="SSD / Storage"><option value="Accessories"><option value="Printers &amp; Ink"><option value="Peripherals &amp; Input Devices"><option value="Laptop Accessories &amp; Cooling"><option value="Cables, Adapters &amp; Power"><option value="Storage &amp; Readers"></datalist>
                         </div>
                         <div class="field"><label for="condition_type">Condition</label>
                             <select id="condition_type"><option value="">Not specified</option><option value="Brand New">Brand New</option><option value="Refurbished">Refurbished</option></select>
@@ -392,6 +392,44 @@ const REPAIRS_PER_PAGE = 5;
 const LOW_STOCK = 3;
 
 let productsCache = [], repairsCache = [], repairPage = 1;
+
+// Ready-made categories and their types (keep the same spelling as in script.js).
+const CATEGORY_TYPES = {
+  "Printers & Ink": [
+    "Printers",
+    "Ink Cartridges & Bottles",
+    "Paper & Supplies"
+  ],
+  "Peripherals & Input Devices": [
+    "Mice",
+    "Keyboards & Combos",
+    "Audio & Speakers"
+  ],
+  "Laptop Accessories & Cooling": [
+    "Cooling Pads & Stands",
+    "Laptop Protection"
+  ],
+  "Cables, Adapters & Power": [
+    "Display & Computer Cables",
+    "Networking Cables",
+    "Phone & USB Cables",
+    "Chargers & Power"
+  ],
+  "Storage & Readers": [
+    "Flash Drives & Memory Cards",
+    "External Hard Drives",
+    "Card Readers & Hubs"
+  ]
+};
+const LEGACY_TYPES = ['Mouse', 'Keyboard', 'Earphones', 'Headphones', 'Gaming controller', 'Webcam', 'Speaker', 'Microphone', 'Charger and cable', 'Laptop bag', 'Mouse pad', 'Flash drive', 'Other'];
+function refreshTypeSuggestions() {
+    const list = document.getElementById('subcategoryList'), cat = (document.getElementById('category').value || '').trim().toLowerCase();
+    const hit = Object.entries(CATEGORY_TYPES).find(([k]) => k.toLowerCase() === cat);
+    const types = hit ? hit[1] : [...Object.values(CATEGORY_TYPES).flat(), ...LEGACY_TYPES];
+    list.innerHTML = types.map(t => '<option value="' + t.replace(/&/g, '&amp;') + '">').join('');
+}
+document.getElementById('category').addEventListener('input', refreshTypeSuggestions);
+refreshTypeSuggestions();
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
