@@ -419,9 +419,12 @@ const CATEGORY_TYPES = {
     "Flash Drives & Memory Cards",
     "External Hard Drives",
     "Card Readers & Hubs"
+  ],
+  "Accessories": [
+    "Laptop Backpacks"
   ]
 };
-const LEGACY_TYPES = ['Mouse', 'Keyboard', 'Earphones', 'Headphones', 'Gaming controller', 'Webcam', 'Speaker', 'Microphone', 'Charger and cable', 'Laptop bag', 'Mouse pad', 'Flash drive', 'Other'];
+const LEGACY_TYPES = ['Gaming controller', 'Webcam', 'Mouse pad', 'Other'];
 function refreshTypeSuggestions() {
     const list = document.getElementById('subcategoryList'), cat = (document.getElementById('category').value || '').trim().toLowerCase();
     const hit = Object.entries(CATEGORY_TYPES).find(([k]) => k.toLowerCase() === cat);

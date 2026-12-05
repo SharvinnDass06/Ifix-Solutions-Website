@@ -109,6 +109,9 @@ const CATEGORY_TYPES = {
     "Flash Drives & Memory Cards",
     "External Hard Drives",
     "Card Readers & Hubs"
+  ],
+  "Accessories": [
+    "Laptop Backpacks"
   ]
 };
 const subOf = p => String(p.subcategory || '').trim();
