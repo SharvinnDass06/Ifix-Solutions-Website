@@ -628,3 +628,34 @@ function setupFooter() {
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
 })();
+
+// Hero photo slideshow: changes every 6 seconds, the dots let visitors pick a photo
+(function initHeroSlides() {
+  const run = () => {
+    const slides = [...document.querySelectorAll('.hero-slide')], dots = [...document.querySelectorAll('.hero-dot')];
+    if (slides.length < 2) return;
+    let i = 0, timer = null;
+    const show = n => {
+      i = (n + slides.length) % slides.length;
+      slides.forEach((s, k) => s.classList.toggle('active', k === i));
+      dots.forEach((d, k) => { d.classList.toggle('active', k === i); d.setAttribute('aria-current', k === i ? 'true' : 'false'); });
+    };
+    const stop = () => { clearInterval(timer); timer = null; };
+    const start = () => { stop(); if (document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; timer = setInterval(() => show(i + 1), 6000); };
+    dots.forEach((d, k) => d.addEventListener('click', () => { show(k); start(); }));
+    const prev = document.querySelector('.hero-prev'), next = document.querySelector('.hero-next');
+    if (prev) prev.addEventListener('click', () => { show(i - 1); start(); });
+    if (next) next.addEventListener('click', () => { show(i + 1); start(); });
+    // Phones: swipe left or right on the hero to change the photo
+    const hero = document.querySelector('.hero'); let x0 = null, y0 = 0;
+    hero.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    hero.addEventListener('touchend', e => {
+      if (x0 === null) return;
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { show(dx < 0 ? i + 1 : i - 1); start(); }
+    }, { passive: true });
+    document.addEventListener('visibilitychange', start);
+    show(0); start();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+})();

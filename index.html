@@ -44,6 +44,18 @@
 
     <!-- Hero -->
     <section id="home" class="hero">
+        <div class="hero-slides" aria-hidden="true">
+            <div class="hero-slide active" style="background-image: var(--slide-1); background-position: center 30%"></div>
+            <div class="hero-slide" style="background-image: var(--slide-2)"></div>
+            <div class="hero-slide" style="background-image: var(--slide-3)"></div>
+        </div>
+        <button type="button" class="hero-arrow hero-prev" aria-label="Previous photo"><span aria-hidden="true">&#8249;</span></button>
+        <button type="button" class="hero-arrow hero-next" aria-label="Next photo"><span aria-hidden="true">&#8250;</span></button>
+        <div class="hero-dots" role="group" aria-label="Shop photos">
+            <button type="button" class="hero-dot active" aria-label="Show photo 1: shop front"></button>
+            <button type="button" class="hero-dot" aria-label="Show photo 2: laptops inside the shop"></button>
+            <button type="button" class="hero-dot" aria-label="Show photo 3: printers inside the shop"></button>
+        </div>
         <div class="container hero-grid">
             <div class="hero-copy">
                 <h1>Looking for a Computer?<br>Need a Repair?<br><span class="accent">We're Here to Help!</span></h1>
