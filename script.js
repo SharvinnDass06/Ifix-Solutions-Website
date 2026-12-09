@@ -87,8 +87,7 @@ async function loadProducts() {
 const CATEGORY_TYPES = {
   "Printers & Ink": [
     "Printers",
-    "Ink Cartridges & Bottles",
-    "Paper & Supplies"
+    "Ink Cartridges & Bottles"
   ],
   "Peripherals & Input Devices": [
     "Mice",
