@@ -209,19 +209,29 @@ function productCard(p) {
 
 
 // The product popup: photo, price, every spec and Add to cart
+const SPEC_ICONS = { processor: 'fa-microchip', ram: 'fa-memory', storage: 'fa-hard-drive', screen: 'fa-display', graphics: 'fa-gamepad', os: 'fa-window-maximize', included: 'fa-gift', other: 'fa-circle-info' };
+let pdShare = { title: '', text: '' };
 function openProduct(id) {
   const p = allProducts.find(x => String(x.id) === String(id)), box = $('#productDetail'); if (!p || !box) return;
   const s = getSpecs(p), st = stockInfo(p);
-  const rows = SPEC_LABELS.filter(([k]) => String(s[k] ?? '').trim()).map(([k, label]) => `<tr><th scope="row">${label}</th><td>${esc(s[k])}</td></tr>`).join('');
+  const list = SPEC_LABELS.filter(([k]) => String(s[k] ?? '').trim());
+  const tiles = list.map(([k, label], i) => `<div class="spec-tile${k === 'included' || k === 'other' ? ' wide' : ''}" style="--i:${i}"><span class="spec-ic"><i class="fa-solid ${SPEC_ICONS[k] || 'fa-circle-info'}" aria-hidden="true"></i></span><div class="spec-txt"><span class="spec-k">${label}</span><strong class="spec-v">${esc(s[k])}</strong></div></div>`).join('');
+  const price = unitPrice(p), was = Number(p.price), saving = was > price ? was - price : 0;
+  const waText = `Hi I FIX SOLUTIONS, I'm interested in ${p.name} (RM ${price.toFixed(2)}). Is it still available?`;
+  pdShare = { title: p.name, text: [p.name + ' - RM ' + price.toFixed(2), ...list.map(([k, label]) => label + ': ' + s[k])].join('\n') };
   box.innerHTML = `<div class="pd">
-    <div class="pd-img${canZoom(p) ? ' zoom' : ''}">${saleBadge(p)}${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}">` : '<i class="fa-solid fa-laptop" aria-hidden="true"></i>'}</div>
+    <div class="pd-img${canZoom(p) ? ' zoom' : ''}"${p.image_url ? ` style="--bg:url('${esc(cssUrl(p.image_url))}')"` : ''}>${saleBadge(p)}${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}">` : '<i class="fa-solid fa-laptop" aria-hidden="true"></i>'}</div>
     <div class="pd-body">
+      <p class="pd-eyebrow">${esc(p.category)}${subOf(p) ? ' &middot; ' + esc(subOf(p)) : ''}</p>
       <h2 id="pdTitle">${esc(p.name)}</h2>
-      <p class="product-specs">${esc(p.category)}${subOf(p) ? ' &middot; ' + esc(subOf(p)) : ''}${condTag(p)}</p>
-      ${priceHtml(p, 'pd-price')}
-      ${rows ? `<table class="spec-table"><tbody>${rows}</tbody></table>` : ''}
-      ${st.text ? `<div class="stock ${st.lowClass ? 'low' : ''}">${st.text}</div>` : ''}
-      <button class="btn-add-cart pd-add" data-id="${esc(p.id)}" ${st.out ? 'disabled' : ''}>${st.out ? 'Out of stock' : 'Add to cart'}</button>
+      <div class="pd-badges">${condBadge(p)}${st.text ? `<span class="stock${st.out ? ' out' : st.lowClass ? ' low' : ''}">${st.text}</span>` : ''}</div>
+      <div class="pd-priceline">${priceHtml(p, 'pd-price')}${saving ? `<span class="save-chip">Save RM ${saving.toFixed(2)}</span>` : ''}</div>
+      ${tiles ? `<h3 class="pd-h">Specifications</h3><div class="spec-grid">${tiles}</div>` : ''}
+      <button class="btn-add-cart pd-add" data-id="${esc(p.id)}" ${st.out ? 'disabled' : ''}><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i> ${st.out ? 'Out of stock' : 'Add to cart'}</button>
+      <div class="pd-links">
+        <a class="pd-link" href="https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Ask about this item</a>
+        <button type="button" class="pd-link" data-pd-share><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> <span>Share specs</span></button>
+      </div>
     </div></div>`;
   $('#productModal').style.display = 'flex'; document.body.style.overflow = 'hidden';
 }
@@ -230,6 +240,15 @@ function setupProductModal() {
   const close = () => { modal.style.display = 'none'; const cart = $('#cartModal'); if (!cart || cart.style.display === 'none') document.body.style.overflow = ''; };
   $('#closeProductBtn').addEventListener('click', close);
   modal.addEventListener('click', e => { if (e.target === modal) close(); });
+  // Share specs: opens the phone's share sheet, or copies the specs on a computer
+  modal.addEventListener('click', async e => {
+    const b = e.target.closest('[data-pd-share]'); if (!b) return;
+    const label = b.querySelector('span'), say = t => { label.textContent = t; setTimeout(() => { label.textContent = 'Share specs'; }, 2200); };
+    try {
+      if (navigator.share) await navigator.share({ title: pdShare.title, text: pdShare.text, url: location.href.split('#')[0] });
+      else { await navigator.clipboard.writeText(pdShare.text + '\n' + location.href.split('#')[0]); say('Copied!'); }
+    } catch (err) { if (err && err.name !== 'AbortError') say('Could not copy'); }
+  });
   addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 }
 
