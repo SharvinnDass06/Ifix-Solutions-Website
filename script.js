@@ -177,28 +177,36 @@ function stockInfo(p) {
 // Hover zoom is only for computers (laptops and desktop PCs)
 const canZoom = p => ['laptop', 'laptops', 'desktop pc', 'desktop pcs', 'desktop', 'desktops'].includes(String(p.category || '').trim().toLowerCase());
 
+// Coloured condition badge on the picture (green = brand new, blue = refurbished or second-hand)
+const condBadge = p => {
+  const c = String(p.condition_type || p.condition || '').trim();
+  return c ? `<span class="cond-badge ${/refurb|second|used/i.test(c) ? 'refurb' : 'new'}">${esc(c)}</span>` : '';
+};
+// Makes a picture link safe to use inside a CSS url('...')
+const cssUrl = u => String(u).replace(/["'()\s\\]/g, ch => encodeURIComponent(ch));
+
 function productCard(p) {
   const st = stockInfo(p), has = hasSpecs(p);
   const open = has ? ` data-open="${esc(p.id)}"` : '';
   const img = p.image_url
-    ? (canZoom(p)
-        ? `<div class="pz"><img src="${esc(p.image_url)}" alt="${esc(p.name)}" class="product-img"${open} loading="lazy"></div>`
-        : `<img src="${esc(p.image_url)}" alt="${esc(p.name)}" class="product-img"${open} loading="lazy">`)
+    ? `<div class="pimg${canZoom(p) ? ' pz' : ''}" style="--bg:url('${esc(cssUrl(p.image_url))}')"><img src="${esc(p.image_url)}" alt="${esc(p.name)}" class="product-img"${open} loading="lazy"></div>`
     : `<div class="product-img ph"${open}><i class="fa-solid fa-laptop"></i></div>`;
-  return `<div class="product-card">${saleBadge(p)}${img}
+  const stock = st.text ? `<div class="stock${st.out ? ' out' : st.lowClass ? ' low' : ''}">${st.text}</div>` : '';
+  return `<div class="product-card">${saleBadge(p)}${condBadge(p)}${img}
     <div class="product-info">
+      <p class="product-specs" title="${esc(p.category)}${subOf(p) ? ' - ' + esc(subOf(p)) : ''}">${esc(subOf(p) || p.category)}</p>
       <h3 class="product-title"${open}>${esc(p.name)}</h3>
-      <p class="product-specs">${esc(p.category)}${subOf(p) ? ' &middot; ' + esc(subOf(p)) : ''}${condTag(p)}</p>
       <div class="product-bottom">
         ${priceHtml(p)}
+        ${stock}
         <div class="product-actions${has ? ' two' : ''}">
           ${has ? `<button class="btn-specs" data-open="${esc(p.id)}">View specs</button>` : ''}
           <button class="btn-add-cart" data-id="${esc(p.id)}" ${st.out ? 'disabled' : ''}>${st.out ? 'Out of stock' : 'Add to cart'}</button>
         </div>
       </div>
-      ${st.text ? `<div class="stock ${st.lowClass ? 'low' : ''}">${st.text}</div>` : ''}
     </div></div>`;
 }
+
 
 // The product popup: photo, price, every spec and Add to cart
 function openProduct(id) {
