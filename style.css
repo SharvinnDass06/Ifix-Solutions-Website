@@ -604,10 +604,10 @@ html { overflow-anchor: none; }
 @media (max-width: 700px) { .hero-arrow { display: none; } }
 
 /* Hover zoom on product pictures (computers with a mouse only; phones are unchanged) */
-.pz, .pd-img { overflow: hidden; }
-.pz img, .pd-img img { transform-origin: var(--zx, 50%) var(--zy, 50%); }
+.pz, .pd-img.zoom { overflow: hidden; }
+.pz img, .pd-img.zoom img { transform-origin: var(--zx, 50%) var(--zy, 50%); }
 @media (hover: hover) and (pointer: fine) {
-    .pz img, .pd-img img { transition: transform .25s ease-out; cursor: zoom-in; }
-    .pz:hover img, .pd-img:hover img { transform: scale(2.2); }
+    .pz img, .pd-img.zoom img { transition: transform .25s ease-out; cursor: zoom-in; }
+    .pz:hover img, .pd-img.zoom:hover img { transform: scale(2); }
 }
-@media (prefers-reduced-motion: reduce) { .pz img, .pd-img img { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pz img, .pd-img.zoom img { transition: none; } }

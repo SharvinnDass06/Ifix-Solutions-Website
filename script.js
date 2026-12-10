@@ -174,11 +174,16 @@ function stockInfo(p) {
   return { out, lowClass, text: !known ? '' : out ? 'Currently unavailable' : stock <= 3 ? `Only ${stock} left` : `${stock} in stock` };
 }
 
+// Hover zoom is only for computers (laptops and desktop PCs)
+const canZoom = p => ['laptop', 'laptops', 'desktop pc', 'desktop pcs', 'desktop', 'desktops'].includes(String(p.category || '').trim().toLowerCase());
+
 function productCard(p) {
   const st = stockInfo(p), has = hasSpecs(p);
   const open = has ? ` data-open="${esc(p.id)}"` : '';
   const img = p.image_url
-    ? `<div class="pz"><img src="${esc(p.image_url)}" alt="${esc(p.name)}" class="product-img"${open} loading="lazy"></div>`
+    ? (canZoom(p)
+        ? `<div class="pz"><img src="${esc(p.image_url)}" alt="${esc(p.name)}" class="product-img"${open} loading="lazy"></div>`
+        : `<img src="${esc(p.image_url)}" alt="${esc(p.name)}" class="product-img"${open} loading="lazy">`)
     : `<div class="product-img ph"${open}><i class="fa-solid fa-laptop"></i></div>`;
   return `<div class="product-card">${saleBadge(p)}${img}
     <div class="product-info">
@@ -201,7 +206,7 @@ function openProduct(id) {
   const s = getSpecs(p), st = stockInfo(p);
   const rows = SPEC_LABELS.filter(([k]) => String(s[k] ?? '').trim()).map(([k, label]) => `<tr><th scope="row">${label}</th><td>${esc(s[k])}</td></tr>`).join('');
   box.innerHTML = `<div class="pd">
-    <div class="pd-img">${saleBadge(p)}${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}">` : '<i class="fa-solid fa-laptop" aria-hidden="true"></i>'}</div>
+    <div class="pd-img${canZoom(p) ? ' zoom' : ''}">${saleBadge(p)}${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}">` : '<i class="fa-solid fa-laptop" aria-hidden="true"></i>'}</div>
     <div class="pd-body">
       <h2 id="pdTitle">${esc(p.name)}</h2>
       <p class="product-specs">${esc(p.category)}${subOf(p) ? ' &middot; ' + esc(subOf(p)) : ''}${condTag(p)}</p>
@@ -661,7 +666,7 @@ function setupFooter() {
 
 // Hover zoom: the picture under the mouse is enlarged and follows the cursor, so small details are easy to see
 document.addEventListener('mousemove', e => {
-  const z = e.target.closest && e.target.closest('.pz, .pd-img'); if (!z) return;
+  const z = e.target.closest && e.target.closest('.pz, .pd-img.zoom'); if (!z) return;
   const r = z.getBoundingClientRect(); if (!r.width || !r.height) return;
   z.style.setProperty('--zx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
   z.style.setProperty('--zy', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
