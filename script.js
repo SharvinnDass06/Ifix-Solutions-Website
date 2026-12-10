@@ -174,7 +174,7 @@ function stockInfo(p) {
   return { out, lowClass, text: !known ? '' : out ? 'Currently unavailable' : stock <= 3 ? `Only ${stock} left` : `${stock} in stock` };
 }
 
-// Hover zoom is only for computers (laptops and desktop PCs)
+// Hover zoom is only for computers (laptops and desktop PCs), and only inside the "View specs" popup
 const canZoom = p => ['laptop', 'laptops', 'desktop pc', 'desktop pcs', 'desktop', 'desktops'].includes(String(p.category || '').trim().toLowerCase());
 
 // Coloured condition badge on the picture (green = brand new, blue = refurbished or second-hand)
@@ -189,7 +189,7 @@ function productCard(p) {
   const st = stockInfo(p), has = hasSpecs(p);
   const open = has ? ` data-open="${esc(p.id)}"` : '';
   const img = p.image_url
-    ? `<div class="pimg${canZoom(p) ? ' pz' : ''}" style="--bg:url('${esc(cssUrl(p.image_url))}')"><img src="${esc(p.image_url)}" alt="${esc(p.name)}" class="product-img"${open} loading="lazy"></div>`
+    ? `<div class="pimg" style="--bg:url('${esc(cssUrl(p.image_url))}')"><img src="${esc(p.image_url)}" alt="${esc(p.name)}" class="product-img"${open} loading="lazy"></div>`
     : `<div class="product-img ph"${open}><i class="fa-solid fa-laptop"></i></div>`;
   const stock = st.text ? `<div class="stock${st.out ? ' out' : st.lowClass ? ' low' : ''}">${st.text}</div>` : '';
   return `<div class="product-card">${saleBadge(p)}${condBadge(p)}${img}
