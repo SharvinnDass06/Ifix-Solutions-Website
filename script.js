@@ -227,10 +227,12 @@ function openProduct(id) {
       <div class="pd-badges">${condBadge(p)}${st.text ? `<span class="stock${st.out ? ' out' : st.lowClass ? ' low' : ''}">${st.text}</span>` : ''}</div>
       <div class="pd-priceline">${priceHtml(p, 'pd-price')}${saving ? `<span class="save-chip">Save RM ${saving.toFixed(2)}</span>` : ''}</div>
       ${tiles ? `<h3 class="pd-h">Specifications</h3><div class="spec-grid">${tiles}</div>` : ''}
+      <div class="pd-cta">
       <button class="btn-add-cart pd-add" data-id="${esc(p.id)}" ${st.out ? 'disabled' : ''}><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i> ${st.out ? 'Out of stock' : 'Add to cart'}</button>
-      <div class="pd-links">
-        <a class="pd-link" href="https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Ask about this item</a>
-        <button type="button" class="pd-link" data-pd-share><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> <span>Share specs</span></button>
+        <div class="pd-links">
+          <a class="pd-link" href="https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Ask about this item</a>
+          <button type="button" class="pd-link" data-pd-share><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> <span>Share specs</span></button>
+        </div>
       </div>
     </div></div>`;
   $('#productModal').style.display = 'flex'; document.body.style.overflow = 'hidden';
