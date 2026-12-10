@@ -178,7 +178,7 @@ function productCard(p) {
   const st = stockInfo(p), has = hasSpecs(p);
   const open = has ? ` data-open="${esc(p.id)}"` : '';
   const img = p.image_url
-    ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}" class="product-img"${open} loading="lazy">`
+    ? `<div class="pz"><img src="${esc(p.image_url)}" alt="${esc(p.name)}" class="product-img"${open} loading="lazy"></div>`
     : `<div class="product-img ph"${open}><i class="fa-solid fa-laptop"></i></div>`;
   return `<div class="product-card">${saleBadge(p)}${img}
     <div class="product-info">
@@ -658,3 +658,11 @@ function setupFooter() {
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
 })();
+
+// Hover zoom: the picture under the mouse is enlarged and follows the cursor, so small details are easy to see
+document.addEventListener('mousemove', e => {
+  const z = e.target.closest && e.target.closest('.pz, .pd-img'); if (!z) return;
+  const r = z.getBoundingClientRect(); if (!r.width || !r.height) return;
+  z.style.setProperty('--zx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
+  z.style.setProperty('--zy', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
+}, { passive: true });

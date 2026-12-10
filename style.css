@@ -602,3 +602,12 @@ html { overflow-anchor: none; }
 .hero-prev { left: 14px; }
 .hero-next { right: 14px; }
 @media (max-width: 700px) { .hero-arrow { display: none; } }
+
+/* Hover zoom on product pictures (computers with a mouse only; phones are unchanged) */
+.pz, .pd-img { overflow: hidden; }
+.pz img, .pd-img img { transform-origin: var(--zx, 50%) var(--zy, 50%); }
+@media (hover: hover) and (pointer: fine) {
+    .pz img, .pd-img img { transition: transform .25s ease-out; cursor: zoom-in; }
+    .pz:hover img, .pd-img:hover img { transform: scale(2.2); }
+}
+@media (prefers-reduced-motion: reduce) { .pz img, .pd-img img { transition: none; } }
