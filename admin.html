@@ -171,6 +171,17 @@ select.edit{width:132px;padding:8px 6px;text-align:left}
 .ph-badge{position:absolute;top:14px;left:14px;background:var(--primary);color:#fff;font-size:.7rem;font-weight:700;padding:2px 9px;border-radius:999px}
 .ph-actions{display:flex;gap:6px;flex-wrap:wrap}
 .ph-actions .btn{flex:1;justify-content:center}
+.theme-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:18px}
+.theme-opt{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 10px;border:2px solid var(--line);border-radius:14px;background:#fff;text-align:center;cursor:pointer;transition:border-color .2s,background .2s,transform .15s}
+.theme-opt:hover{border-color:#fca5a5;transform:translateY(-2px)}
+.theme-opt input{position:absolute;opacity:0;pointer-events:none}
+.theme-opt i{font-size:1.6rem;color:var(--muted);margin-bottom:4px}
+.theme-opt small{color:var(--muted);font-size:.78rem}
+.theme-opt.on{border-color:var(--primary);background:#fff5f5}
+.theme-opt.on i{color:var(--primary)}
+.theme-opt:focus-within{outline:3px solid #fecaca;outline-offset:2px}
+.switch-row{display:flex;align-items:center;gap:12px;font-weight:600;cursor:pointer}
+.switch-row input{width:22px;height:22px;accent-color:var(--primary);flex:none}
 </style>
 </head>
 <body>
@@ -215,6 +226,7 @@ select.edit{width:132px;padding:8px 6px;text-align:left}
             <button class="tab" data-tab="reviews" role="tab">Reviews</button>
             <button class="tab" data-tab="posters" role="tab">Posters</button>
             <button class="tab" data-tab="gallery" role="tab">Gallery</button>
+            <button class="tab" data-tab="theme" role="tab">Theme</button>
         </nav>
 
         <div id="tab-products">
@@ -347,6 +359,31 @@ select.edit{width:132px;padding:8px 6px;text-align:left}
             </section>
         </div>
 
+        <div id="tab-theme" hidden>
+            <section class="card">
+                <div class="card-head"><h2>Festive website theme</h2></div>
+                <p class="hint">Pick a festival and switch it on. Visitors then see a greeting bar at the top of your website and a light animation (falling snow, ketupat, glowing lamps or a flying dragon). Only one theme can show at a time, and visitors can switch the animation off with a small button.</p>
+                <form id="themeForm">
+                    <div class="theme-options" id="themeOptions" role="radiogroup" aria-label="Theme">
+                        <label class="theme-opt"><input type="radio" name="theme" value=""><i class="fa-solid fa-ban"></i><strong>No theme</strong><small>Normal website</small></label>
+                        <label class="theme-opt"><input type="radio" name="theme" value="christmas"><i class="fa-solid fa-snowflake"></i><strong>Christmas</strong><small>Falling snow and baubles</small></label>
+                        <label class="theme-opt"><input type="radio" name="theme" value="hariraya"><i class="fa-solid fa-moon"></i><strong>Hari Raya</strong><small>Ketupat, moon and stars</small></label>
+                        <label class="theme-opt"><input type="radio" name="theme" value="deepavali"><i class="fa-solid fa-fire-flame-curved"></i><strong>Deepavali</strong><small>Glowing lamps and sparks</small></label>
+                        <label class="theme-opt"><input type="radio" name="theme" value="cny"><i class="fa-solid fa-dragon"></i><strong>Chinese New Year</strong><small>Lanterns and a flying dragon</small></label>
+                    </div>
+                    <div class="form-grid">
+                        <div class="field span-2"><label class="switch-row"><input type="checkbox" id="theme_on"><span>Show the theme on my website</span></label></div>
+                        <div class="field"><label for="theme_start">Start date (optional)</label><input type="date" id="theme_start"></div>
+                        <div class="field"><label for="theme_end">End date (optional)</label><input type="date" id="theme_end"></div>
+                        <div class="field span-2"><label for="theme_greeting">Greeting message (optional)</label><input type="text" id="theme_greeting" maxlength="120" placeholder="Leave empty to use the normal greeting for the festival"></div>
+                    </div>
+                    <p class="hint" id="themeStatus" style="margin-top:14px;font-weight:600"></p>
+                    <p class="hint">Dates use Malaysia time. With dates, the theme turns itself on and off. Without dates, it stays on until you switch it off.</p>
+                    <div class="form-foot"><button type="submit" class="btn" id="themeSaveBtn"><i class="fa-solid fa-floppy-disk"></i> Save theme</button><a class="btn btn-ghost" id="themePreview" href="index.html" target="_blank" rel="noopener"><i class="fa-solid fa-eye"></i> Preview on website</a><div id="themeMessage" role="status"></div></div>
+                </form>
+            </section>
+        </div>
+
         <div id="tab-reviews" hidden>
             <section class="card">
                 <div class="card-head"><h2 id="reviewFormTitle">Add a customer review</h2></div>
@@ -473,7 +510,7 @@ function showLogin(msg) {
 function openApp() {
     $('#login').hidden = true; $('#app').hidden = false;
     const src = $('.login-logo').src; $$('img[data-logo]').forEach(i => { i.src = src; });
-    loadProducts(); loadRepairs(); loadOrders(); loadReviews(); loadPosters(); loadGallery(); loadGoogleSettings();
+    loadProducts(); loadRepairs(); loadOrders(); loadReviews(); loadPosters(); loadGallery(); loadGoogleSettings(); loadTheme();
 }
 if (getToken()) openApp();
 $('#loginForm').addEventListener('submit', async e => {
@@ -495,7 +532,7 @@ $('#logoutBtn').addEventListener('click', () => { sessionStorage.removeItem(TOKE
 $$('.tab').forEach(t => t.addEventListener('click', () => {
     $$('.tab').forEach(x => x.classList.toggle('active', x === t));
     $('#tab-products').hidden = t.dataset.tab !== 'products';
-    ['products', 'repairs', 'orders', 'reviews', 'posters', 'gallery'].forEach(name => { $('#tab-' + name).hidden = name !== t.dataset.tab; });
+    ['products', 'repairs', 'orders', 'reviews', 'posters', 'gallery', 'theme'].forEach(name => { $('#tab-' + name).hidden = name !== t.dataset.tab; });
 }));
 
 /* ---------- Products ---------- */
@@ -937,6 +974,45 @@ async function deleteReview(id) {
 }
 
 /* ---------- Google link and rating ---------- */
+/* ---------- Festive theme ---------- */
+const THEME_NAMES = { christmas: 'Christmas', hariraya: 'Hari Raya', deepavali: 'Deepavali', cny: 'Chinese New Year' };
+function syncThemeOptions() {
+    $$('.theme-opt').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
+    const v = ($('input[name="theme"]:checked') || {}).value || '';
+    $('#themePreview').href = v ? 'index.html?theme=' + v : 'index.html';
+}
+function showThemeStatus(d) {
+    const name = THEME_NAMES[d.theme]; let t;
+    if (!name) t = 'No theme is chosen. Your website looks normal.';
+    else if (!d.enabled) t = `${name} is saved but switched off. Your website looks normal.`;
+    else if (d.active) t = `${name} is showing on your website now${d.end ? ' (until ' + niceDate(d.end) + ')' : ''}.`;
+    else if (d.start && d.today && d.today < d.start) t = `${name} is switched on and will start showing on ${niceDate(d.start)}.`;
+    else t = `${name} is switched on, but its end date (${niceDate(d.end)}) has passed, so it is not showing.`;
+    $('#themeStatus').textContent = t;
+}
+async function loadTheme() {
+    try {
+        const r = await api('/api/theme?_=' + Date.now()), d = r.data || {};
+        $$('input[name="theme"]').forEach(i => { i.checked = i.value === (d.theme || ''); });
+        $('#theme_on').checked = !!d.enabled; $('#theme_start').value = d.start || ''; $('#theme_end').value = d.end || ''; $('#theme_greeting').value = d.greeting || '';
+        syncThemeOptions(); showThemeStatus(d);
+    } catch (err) { console.error(err); }
+}
+$('#themeOptions').addEventListener('change', syncThemeOptions);
+$('#themeForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('#themeSaveBtn'), out = $('#themeMessage'), label = btn.innerHTML; out.className = ''; out.textContent = '';
+    const theme = ($('input[name="theme"]:checked') || {}).value || '';
+    if ($('#theme_on').checked && !theme) { out.className = 'err'; out.textContent = 'Please choose a theme first, or switch it off.'; return; }
+    btn.disabled = true; btn.textContent = 'Saving...';
+    try {
+        const r = await api('/api/theme', { method: 'PUT', body: JSON.stringify({ theme, enabled: $('#theme_on').checked, start: $('#theme_start').value, end: $('#theme_end').value, greeting: $('#theme_greeting').value.trim() }) });
+        if (r.success) { out.className = 'ok'; out.textContent = 'Saved. Your website shows the change within about a minute.'; say('Theme saved'); loadTheme(); }
+        else { out.className = 'err'; out.textContent = r.error || 'Could not save the theme.'; }
+    } catch (err) { console.error(err); out.className = 'err'; out.textContent = 'Server error. Please try again.'; }
+    finally { btn.disabled = false; btn.innerHTML = label; }
+});
+
 async function loadGoogleSettings() {
     try {
         const r = await api('/api/settings'); const s = r.data || {};

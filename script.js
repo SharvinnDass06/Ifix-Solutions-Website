@@ -732,3 +732,132 @@ document.addEventListener('mousemove', e => {
   z.style.setProperty('--zx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
   z.style.setProperty('--zy', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
 }, { passive: true });
+
+/* ===== Festive themes (Christmas, Hari Raya, Deepavali, Chinese New Year) =====
+   The admin turns a theme on. Visitors then see a greeting bar and a light animation.
+   Add ?theme=christmas (or hariraya, deepavali, cny) to the website address to preview one. */
+const THEME_INFO = {
+  christmas: { name: 'Christmas', greeting: 'Merry Christmas from I FIX SOLUTIONS!' },
+  hariraya: { name: 'Hari Raya', greeting: 'Selamat Hari Raya! Maaf zahir dan batin.' },
+  deepavali: { name: 'Deepavali', greeting: 'Happy Deepavali! May your life be filled with light.' },
+  cny: { name: 'Chinese New Year', greeting: 'Gong Xi Fa Cai! Happy Chinese New Year!' }
+};
+const bauble = c => `<svg viewBox="0 0 40 60" aria-hidden="true"><line x1="20" y1="0" x2="20" y2="12" stroke="#e5e7eb" stroke-width="1.5"/><rect x="15" y="10" width="10" height="7" rx="1.5" fill="#facc15"/><circle cx="20" cy="38" r="19" fill="${c}"/><path d="M8 32q12-12 24 0" stroke="#fff" stroke-width="2.2" fill="none" opacity=".45"/><circle cx="13" cy="30" r="4" fill="#fff" opacity=".35"/></svg>`;
+const SVG_KETUPAT = `<svg viewBox="0 0 40 62" aria-hidden="true"><line x1="20" y1="0" x2="20" y2="9" stroke="#fde68a" stroke-width="1.5"/><polygon points="20,9 36,29 20,49 4,29" fill="#22c55e" stroke="#14532d" stroke-width="1.6"/><path d="M12 19l16 20M28 19L12 39M20 9v40M4 29h32" stroke="#dcfce7" stroke-width="1.2" fill="none" opacity=".85"/><path d="M20 49l-5 11M20 49v11M20 49l5 11" stroke="#22c55e" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+const SVG_MOON = `<svg viewBox="0 0 48 62" aria-hidden="true"><line x1="22" y1="0" x2="22" y2="10" stroke="#fde68a" stroke-width="1.5"/><path d="M28 10A25 25 0 1 0 28 54A20 20 0 1 1 28 10Z" fill="#fde047" stroke="#ca8a04" stroke-width="1"/><polygon points="38,24 40,30 46,30 41,34 43,40 38,36 33,40 35,34 30,30 36,30" fill="#fde047"/></svg>`;
+const SVG_DIYA = `<svg viewBox="0 0 48 44" aria-hidden="true"><path d="M3 22q21 24 42 0q-21 8-42 0z" fill="#b45309" stroke="#78350f" stroke-width="1.4"/><path d="M3 22q21 8 42 0q-21-8-42 0z" fill="#f59e0b"/><g class="flame"><path d="M24 2q9 11 0 19q-9-8 0-19z" fill="#fde047"/><path d="M24 9q5 6 0 11q-5-5 0-11z" fill="#f97316"/></g></svg>`;
+const SVG_LANTERN = `<svg viewBox="0 0 40 62" aria-hidden="true"><line x1="20" y1="0" x2="20" y2="8" stroke="#facc15" stroke-width="2"/><rect x="13" y="7" width="14" height="5" rx="1.5" fill="#facc15"/><ellipse cx="20" cy="30" rx="17" ry="17" fill="#ef4444" stroke="#facc15" stroke-width="1.6"/><path d="M20 13q-11 17 0 34M20 13q11 17 0 34" stroke="#facc15" stroke-width="1.1" fill="none" opacity=".75"/><rect x="13" y="46" width="14" height="4" rx="1.5" fill="#facc15"/><path d="M20 50v10M15 50v7M25 50v7" stroke="#facc15" stroke-width="2" stroke-linecap="round"/></svg>`;
+const THEME_DECO = {
+  christmas: [bauble('#dc2626'), bauble('#16a34a'), bauble('#facc15')],
+  hariraya: [SVG_KETUPAT, SVG_MOON, SVG_KETUPAT],
+  deepavali: [SVG_DIYA, SVG_DIYA, SVG_DIYA],
+  cny: [SVG_LANTERN, SVG_LANTERN, SVG_LANTERN]
+};
+
+// One small animation per festival, drawn on a see-through canvas that never blocks clicks
+const fxStar = (ctx, x, y, r) => { ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, d = i % 2 ? r * .35 : r; ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); } ctx.closePath(); ctx.fill(); };
+function fxDragon(ctx, x, y, t, dir, s) {
+  const N = 24, gap = 17 * s, amp = 22 * s, w = t * 3.2, pos = i => ({ x: -i * gap, y: Math.sin(w + i * .5) * amp });
+  ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1); ctx.lineJoin = 'round'; ctx.globalAlpha = .94;
+  for (let i = N; i >= 1; i--) {
+    const p = pos(i), r = Math.max((15 - i * .4) * s, 3 * s);
+    ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.moveTo(p.x - 4 * s, p.y - r + 1); ctx.lineTo(p.x, p.y - r - 8 * s); ctx.lineTo(p.x + 4 * s, p.y - r + 1); ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.283); ctx.fillStyle = i % 2 ? '#dc2626' : '#b91c1c'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#fbbf24'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(p.x, p.y + r * .2, r * .55, 0, Math.PI); ctx.fillStyle = 'rgba(253,230,138,.55)'; ctx.fill();
+  }
+  const h = pos(0); ctx.translate(h.x, h.y); ctx.rotate(Math.atan2(h.y - pos(1).y, gap) * .8);
+  ctx.fillStyle = '#f97316'; for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(-4 * s, k * 7 * s); ctx.lineTo(-30 * s, k * 14 * s - 4 * s); ctx.lineTo(-4 * s, k * 7 * s + 8 * s); ctx.fill(); }
+  ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4 * s; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-2 * s, -14 * s); ctx.quadraticCurveTo(-12 * s, -34 * s, -32 * s, -30 * s); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(6 * s, 0, 24 * s, 17 * s, 0, 0, 6.283); ctx.fillStyle = '#dc2626'; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = '#fbbf24'; ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(30 * s, 5 * s, 15 * s, 10 * s, 0, 0, 6.283); ctx.fillStyle = '#ef4444'; ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#7f1d1d'; ctx.beginPath(); ctx.arc(38 * s, 1 * s, 2 * s, 0, 6.283); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(12 * s, -6 * s, 4.5 * s, 0, 6.283); ctx.fill(); ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(13 * s, -6 * s, 2.2 * s, 0, 6.283); ctx.fill();
+  ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 2 * s;
+  ctx.beginPath(); ctx.moveTo(40 * s, 9 * s); ctx.quadraticCurveTo(58 * s, 14 * s, 62 * s, 30 * s); ctx.moveTo(40 * s, 6 * s); ctx.quadraticCurveTo(60 * s, 2 * s, 66 * s, -10 * s); ctx.stroke();
+  ctx.restore();
+}
+const THEME_FX = {
+  christmas: () => { let flakes = [];
+    return {
+      init(W, H, small, R) { flakes = Array.from({ length: small ? 32 : 70 }, () => ({ x: R(0, W), y: R(-H, H), r: R(2.2, 5), s: R(.5, 1.4), ph: R(0, 6.28), amp: R(8, 28) })); },
+      frame(ctx, dt, t, W, H) { ctx.lineWidth = 1; for (const f of flakes) { f.y += (26 + f.r * 12) * f.s * dt; if (f.y > H + 10) { f.y = -10; f.x = Math.random() * W; }
+        ctx.beginPath(); ctx.arc(f.x + Math.sin(t * f.s + f.ph) * f.amp, f.y, f.r, 0, 6.283); ctx.fillStyle = 'rgba(214,234,255,.96)'; ctx.fill(); ctx.strokeStyle = 'rgba(110,150,210,.6)'; ctx.stroke(); } } }; },
+  hariraya: () => { let ks = [], stars = [];
+    return {
+      init(W, H, small, R) { ks = Array.from({ length: small ? 6 : 12 }, () => ({ x: R(0, W), y: R(-H, H), s: R(9, 15), v: R(.5, 1), ph: R(0, 6.28), amp: R(10, 24) }));
+        stars = Array.from({ length: small ? 14 : 30 }, () => ({ x: R(0, W), y: R(0, H), r: R(2, 5), ph: R(0, 6.28) })); },
+      frame(ctx, dt, t, W, H) {
+        ctx.fillStyle = '#facc15'; for (const s of stars) { ctx.globalAlpha = .25 + .7 * Math.abs(Math.sin(t * 1.4 + s.ph)); fxStar(ctx, s.x, s.y, s.r); } ctx.globalAlpha = 1;
+        for (const k of ks) { k.y += 24 * k.v * dt; if (k.y > H + 30) { k.y = -30; k.x = Math.random() * W; }
+          ctx.save(); ctx.translate(k.x + Math.sin(t * k.v + k.ph) * k.amp, k.y); ctx.rotate(Math.sin(t * k.v + k.ph) * .4); const s = k.s;
+          ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * .75, 0); ctx.lineTo(0, s); ctx.lineTo(-s * .75, 0); ctx.closePath(); ctx.fillStyle = '#22c55e'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#166534'; ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(-s * .4, -s * .5); ctx.lineTo(s * .4, s * .5); ctx.moveTo(s * .4, -s * .5); ctx.lineTo(-s * .4, s * .5); ctx.moveTo(0, -s); ctx.lineTo(0, s); ctx.strokeStyle = 'rgba(220,252,231,.9)'; ctx.lineWidth = 1; ctx.stroke(); ctx.restore(); } } }; },
+  deepavali: () => { let sp = []; const cols = ['251,191,36', '249,115,22', '250,204,21'];
+    return {
+      init(W, H, small, R) { sp = Array.from({ length: small ? 26 : 56 }, () => ({ x: R(0, W), y: R(0, H), r: R(1.6, 3.8), v: R(18, 55), ph: R(0, 6.28), c: cols[Math.floor(R(0, 3))] })); },
+      frame(ctx, dt, t, W, H) { for (const p of sp) { p.y -= p.v * dt; if (p.y < -12) { p.y = H + 12; p.x = Math.random() * W; }
+        const a = .55 + .45 * Math.sin(t * 3 + p.ph), x = p.x + Math.sin(t + p.ph) * 10;
+        ctx.beginPath(); ctx.arc(x, p.y, p.r * 3.4, 0, 6.283); ctx.fillStyle = `rgba(${p.c},${.16 * a})`; ctx.fill();
+        ctx.beginPath(); ctx.arc(x, p.y, p.r, 0, 6.283); ctx.fillStyle = `rgba(${p.c},${a})`; ctx.fill(); } } }; },
+  cny: () => { let gold = [], dragon = null, wait = 3, dir = 1;
+    return {
+      init(W, H, small, R) { gold = Array.from({ length: small ? 18 : 36 }, () => ({ x: R(0, W), y: R(-H, H), r: R(2, 4.6), v: R(25, 60), ph: R(0, 6.28) })); },
+      frame(ctx, dt, t, W, H) {
+        for (const g of gold) { g.y += g.v * dt; if (g.y > H + 10) { g.y = -10; g.x = Math.random() * W; }
+          const x = g.x + Math.sin(t + g.ph) * 12; ctx.beginPath(); ctx.arc(x, g.y, g.r, 0, 6.283); ctx.fillStyle = '#facc15'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = '#b45309'; ctx.stroke();
+          if (g.r > 3.2) { ctx.fillStyle = '#b45309'; ctx.fillRect(x - 1, g.y - 1, 2, 2); } }
+        const s = Math.max(.55, Math.min(1, W / 1200)), len = 24 * 17 * s + 120;
+        if (!dragon) { wait -= dt; if (wait <= 0) { dir = -dir; dragon = { x: dir > 0 ? -len : W + len, y: H * (.14 + Math.random() * .34), t: 0 }; } }
+        else { dragon.t += dt; dragon.x += dir * 135 * dt; fxDragon(ctx, dragon.x, dragon.y, dragon.t, dir, s);
+          if ((dir > 0 && dragon.x > W + 140) || (dir < 0 && dragon.x < -140)) { dragon = null; wait = 14 + Math.random() * 10; } } } }; }
+};
+function startThemeFx(name) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+  const cv = document.createElement('canvas'), ctx = cv.getContext('2d'); if (!ctx) return null;
+  cv.id = 'themeCanvas'; cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(cv);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5), R = (a, b) => a + Math.random() * (b - a), fx = THEME_FX[name]();
+  let W = 0, H = 0, raf = 0, last = 0, t = 0, running = false;
+  const size = full => { const w = window.innerWidth, h = window.innerHeight; H = h; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); if (full || w !== W) { W = w; fx.init(W, H, W < 700, R); } };
+  const loop = ts => { if (!running) return; const dt = Math.min((ts - (last || ts)) / 1000, .05); last = ts; t += dt; ctx.clearRect(0, 0, W, H); fx.frame(ctx, dt, t, W, H); raf = requestAnimationFrame(loop); };
+  const start = () => { if (running || document.hidden || cv.style.display === 'none') return; running = true; last = 0; raf = requestAnimationFrame(loop); };
+  const stop = () => { running = false; cancelAnimationFrame(raf); };
+  size(true); window.addEventListener('resize', () => size(false)); document.addEventListener('visibilitychange', () => document.hidden ? stop() : start()); start();
+  return { cv, on() { cv.style.display = ''; start(); }, off() { stop(); ctx.clearRect(0, 0, W, H); cv.style.display = 'none'; } };
+}
+
+(function initTheme() {
+  let shown = '', shownGreeting = null, fx = null;
+  const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
+  const store = { get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) { /* private mode */ } }, del(k) { try { localStorage.removeItem(k); } catch (_) { /* private mode */ } } };
+  const clear = () => { ['themeBanner', 'themeCanvas', 'themeToggle'].forEach(id => { const el = document.getElementById(id); if (el) el.remove(); }); document.documentElement.removeAttribute('data-theme'); shown = ''; shownGreeting = null; fx = null; };
+  const apply = (name, greeting) => {
+    if (!THEME_INFO[name]) return;
+    if (shown === name && shownGreeting === greeting) return;
+    clear(); shown = name; shownGreeting = greeting; document.documentElement.setAttribute('data-theme', name);
+    if (sessionStorage.getItem('ifix_theme_closed') !== name) {
+      const deco = THEME_DECO[name].map((svg, i) => `<span class="td" style="--d:${i}">${svg}</span>`).join('');
+      const bar = document.createElement('div'); bar.id = 'themeBanner'; bar.className = 'theme-banner t-' + name; bar.setAttribute('role', 'note');
+      bar.innerHTML = `<div class="tb-side left">${deco}</div><p class="tb-text"></p><div class="tb-side right">${deco}</div><button type="button" class="tb-close" aria-label="Close the greeting">&times;</button>`;
+      bar.querySelector('.tb-text').textContent = greeting || THEME_INFO[name].greeting;
+      bar.querySelector('.tb-close').addEventListener('click', () => { bar.remove(); try { sessionStorage.setItem('ifix_theme_closed', name); } catch (_) { /* private mode */ } });
+      document.body.insertBefore(bar, document.body.firstChild);
+    }
+    fx = startThemeFx(name);
+    if (fx) {
+      const btn = document.createElement('button'); btn.type = 'button'; btn.id = 'themeToggle'; btn.className = 'theme-toggle'; btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>';
+      const set = on => { btn.setAttribute('aria-pressed', String(on)); btn.setAttribute('aria-label', on ? 'Turn the festive effects off' : 'Turn the festive effects on'); btn.title = btn.getAttribute('aria-label'); btn.classList.toggle('off', !on); on ? fx.on() : fx.off(); };
+      btn.addEventListener('click', () => { const on = btn.getAttribute('aria-pressed') !== 'true'; set(on); store.set('ifix_fx_off', on ? '0' : '1'); });
+      document.body.appendChild(btn); set(store.get('ifix_fx_off') !== '1');
+    }
+  };
+  const forced = new URLSearchParams(location.search).get('theme');
+  if (forced && THEME_INFO[forced]) { apply(forced, ''); return; }
+  // Show the last known theme straight away, then check with the server
+  try { const c = JSON.parse(store.get('ifix_theme') || 'null'); if (c && THEME_INFO[c.name] && (!c.end || today() <= c.end)) apply(c.name, c.greeting || ''); } catch (_) { /* ignore a damaged saved value */ }
+  fetch(`${API_BASE}/theme`).then(r => r.json()).then(j => {
+    const d = j && j.data;
+    if (d && d.active && THEME_INFO[d.theme]) { apply(d.theme, d.greeting || ''); store.set('ifix_theme', JSON.stringify({ name: d.theme, greeting: d.greeting || '', end: d.end || '' })); }
+    else { clear(); store.del('ifix_theme'); }
+  }).catch(() => { /* offline or the server is waking up: keep what is showing */ });
+})();
