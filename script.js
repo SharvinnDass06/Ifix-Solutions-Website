@@ -189,7 +189,7 @@ function productCard(p) {
   const st = stockInfo(p), has = hasSpecs(p);
   const open = has ? ` data-open="${esc(p.id)}"` : '';
   const img = p.image_url
-    ? `<div class="pimg" style="--bg:url('${esc(cssUrl(p.image_url))}')"><img src="${esc(p.image_url)}" alt="${esc(p.name)}" class="product-img"${open} loading="lazy"></div>`
+    ? `<div class="pimg" style="--bg:url('${esc(cssUrl(p.image_url))}')"><img src="${esc(p.image_url)}" alt="${esc(p.name)}" class="product-img"${open} loading="lazy">${(p.gallery || []).length ? `<span class="photo-count"><i class="fa-solid fa-images" aria-hidden="true"></i> ${1 + p.gallery.length}</span>` : ''}</div>`
     : `<div class="product-img ph"${open}><i class="fa-solid fa-laptop"></i></div>`;
   const stock = st.text ? `<div class="stock${st.out ? ' out' : st.lowClass ? ' low' : ''}">${st.text}</div>` : '';
   return `<div class="product-card">${saleBadge(p)}${condBadge(p)}${img}
@@ -211,16 +211,33 @@ function productCard(p) {
 // The product popup: photo, price, every spec and Add to cart
 const SPEC_ICONS = { processor: 'fa-microchip', ram: 'fa-memory', storage: 'fa-hard-drive', screen: 'fa-display', graphics: 'fa-gamepad', os: 'fa-window-maximize', included: 'fa-gift', other: 'fa-circle-info' };
 let pdShare = { title: '', text: '' };
+let pdImages = [], pdIndex = 0; // the photos shown in the popup and which one is on screen
+function pdShow(i) {
+  if (pdImages.length < 2) return;
+  pdIndex = (i + pdImages.length) % pdImages.length;
+  const box = $('#productDetail'), pane = box.querySelector('.pd-img'), img = pane.querySelector('img');
+  img.classList.remove('swap'); void img.offsetWidth; img.src = pdImages[pdIndex]; img.classList.add('swap');
+  pane.style.setProperty('--bg', `url('${cssUrl(pdImages[pdIndex])}')`);
+  box.querySelectorAll('.pd-thumb').forEach((t, k) => t.classList.toggle('on', k === pdIndex));
+  const c = pane.querySelector('.pd-count'); if (c) c.textContent = (pdIndex + 1) + ' / ' + pdImages.length;
+  const on = box.querySelector('.pd-thumb.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
 function openProduct(id) {
   const p = allProducts.find(x => String(x.id) === String(id)), box = $('#productDetail'); if (!p || !box) return;
   const s = getSpecs(p), st = stockInfo(p);
   const list = SPEC_LABELS.filter(([k]) => String(s[k] ?? '').trim());
   const tiles = list.map(([k, label], i) => `<div class="spec-tile${k === 'included' || k === 'other' ? ' wide' : ''}" style="--i:${i}"><span class="spec-ic"><i class="fa-solid ${SPEC_ICONS[k] || 'fa-circle-info'}" aria-hidden="true"></i></span><div class="spec-txt"><span class="spec-k">${label}</span><strong class="spec-v">${esc(s[k])}</strong></div></div>`).join('');
   const price = unitPrice(p), was = Number(p.price), saving = was > price ? was - price : 0;
+  const imgs = [p.image_url, ...(Array.isArray(p.gallery) ? p.gallery : [])].filter(Boolean);
+  pdImages = imgs; pdIndex = 0;
   const waText = `Hi I FIX SOLUTIONS, I'm interested in ${p.name} (RM ${price.toFixed(2)}). Is it still available?`;
   pdShare = { title: p.name, text: [p.name + ' - RM ' + price.toFixed(2), ...list.map(([k, label]) => label + ': ' + s[k])].join('\n') };
   box.innerHTML = `<div class="pd">
-    <div class="pd-img${canZoom(p) ? ' zoom' : ''}"${p.image_url ? ` style="--bg:url('${esc(cssUrl(p.image_url))}')"` : ''}>${saleBadge(p)}${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.name)}">` : '<i class="fa-solid fa-laptop" aria-hidden="true"></i>'}</div>
+    <div class="pd-media">
+      <div class="pd-img${canZoom(p) ? ' zoom' : ''}"${imgs[0] ? ` style="--bg:url('${esc(cssUrl(imgs[0]))}')"` : ''}>${saleBadge(p)}${imgs[0] ? `<img src="${esc(imgs[0])}" alt="${esc(p.name)}">` : '<i class="fa-solid fa-laptop" aria-hidden="true"></i>'}
+        ${imgs.length > 1 ? `<button type="button" class="pd-nav prev" data-dir="prev" aria-label="Previous photo"><span aria-hidden="true">&#8249;</span></button><button type="button" class="pd-nav next" data-dir="next" aria-label="Next photo"><span aria-hidden="true">&#8250;</span></button><span class="pd-count">1 / ${imgs.length}</span>` : ''}</div>
+      ${imgs.length > 1 ? `<div class="pd-thumbs">${imgs.map((u, i) => `<button type="button" class="pd-thumb${i ? '' : ' on'}" data-i="${i}" aria-label="Show photo ${i + 1}"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
+    </div>
     <div class="pd-body">
       <p class="pd-eyebrow">${esc(p.category)}${subOf(p) ? ' &middot; ' + esc(subOf(p)) : ''}</p>
       <h2 id="pdTitle">${esc(p.name)}</h2>
@@ -242,6 +259,21 @@ function setupProductModal() {
   const close = () => { modal.style.display = 'none'; const cart = $('#cartModal'); if (!cart || cart.style.display === 'none') document.body.style.overflow = ''; };
   $('#closeProductBtn').addEventListener('click', close);
   modal.addEventListener('click', e => { if (e.target === modal) close(); });
+  // Photo gallery: thumbnails, arrows, keyboard arrows and swiping
+  modal.addEventListener('click', e => {
+    const t = e.target.closest('.pd-thumb'); if (t) return pdShow(Number(t.dataset.i));
+    const n = e.target.closest('.pd-nav'); if (n) pdShow(pdIndex + (n.dataset.dir === 'next' ? 1 : -1));
+  });
+  document.addEventListener('keydown', e => {
+    if (modal.style.display !== 'flex' || pdImages.length < 2) return;
+    if (e.key === 'ArrowRight') pdShow(pdIndex + 1); else if (e.key === 'ArrowLeft') pdShow(pdIndex - 1);
+  });
+  let sx = null, sy = 0;
+  modal.addEventListener('touchstart', e => { if (e.target.closest('.pd-img')) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
+  modal.addEventListener('touchend', e => {
+    if (sx === null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) pdShow(pdIndex + (dx < 0 ? 1 : -1));
+  }, { passive: true });
   // Share specs: opens the phone's share sheet, or copies the specs on a computer
   modal.addEventListener('click', async e => {
     const b = e.target.closest('[data-pd-share]'); if (!b) return;

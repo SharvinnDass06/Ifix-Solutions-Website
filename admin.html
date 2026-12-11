@@ -163,6 +163,14 @@ select.edit{width:132px;padding:8px 6px;text-align:left}
 @media(max-width:860px){.stats{grid-template-columns:1fr 1fr}.repair-form{grid-template-columns:1fr}}
 @media(max-width:640px){.spec-grid{grid-template-columns:1fr}.form-grid,.details{grid-template-columns:1fr}.bar-title{display:none}.bar-actions .btn span{display:none}.card{padding:18px}.row-edit{width:100%}.stat{padding:14px}.stat i{width:40px;height:40px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.photos-panel{flex-basis:100%;margin-top:4px;padding:16px;background:#f8fafc;border:1px solid var(--line);border-radius:12px}
+.photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.ph-item{position:relative;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:8px}
+.ph-item img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:#f1f5f9}
+.ph-item.main{border-color:var(--primary)}
+.ph-badge{position:absolute;top:14px;left:14px;background:var(--primary);color:#fff;font-size:.7rem;font-weight:700;padding:2px 9px;border-radius:999px}
+.ph-actions{display:flex;gap:6px;flex-wrap:wrap}
+.ph-actions .btn{flex:1;justify-content:center}
 </style>
 </head>
 <body>
@@ -228,7 +236,7 @@ select.edit{width:132px;padding:8px 6px;text-align:left}
                         <div class="field"><label for="discount_percent">Discount % (optional)</label><input type="number" id="discount_percent" min="0" max="90" step="1" placeholder="e.g. 10"></div>
                         <div class="field"><label for="sale_ends">Sale ends on (optional)</label><input type="date" id="sale_ends"></div>
                         <div class="field span-2"><label for="product_photo">Product photo</label>
-                            <div class="img-row"><div class="photo-controls" style="flex:1"><input type="file" id="product_photo" accept="image/*"><p class="photo-note">Choose a picture from your phone or computer (JPG, PNG or WebP). It is resized automatically.</p></div><div class="preview" id="preview"><i class="fa-regular fa-image"></i></div></div>
+                            <div class="img-row"><div class="photo-controls" style="flex:1"><input type="file" id="product_photo" accept="image/*" multiple><p class="photo-note">Choose up to 8 pictures at once from your phone or computer (JPG, PNG or WebP). The first one is the main picture. They are resized automatically.</p><p class="photo-note" id="photoHint" style="margin-top:4px;font-weight:600"></p></div><div class="preview" id="preview"><i class="fa-regular fa-image"></i></div></div>
                         </div>
                         <div class="field span-2"><label for="image_url">Or paste a picture link (optional)</label>
                             <input type="url" id="image_url" placeholder="https://example.com/image.jpg">
@@ -516,15 +524,42 @@ function productPhotoFromFile(file) {
         img.src = url;
     });
 }
-let newProductPhoto = null; // the resized picture waiting to be saved with the new product
+const isComputerCat = c => ['laptop', 'laptops', 'desktop pc', 'desktop pcs', 'desktop', 'desktops'].includes(String(c || '').trim().toLowerCase());
+const openPhotoPanels = new Set(); // products whose Photos panel is open (kept open after a reload)
+
+// Uploads pictures in order. The first becomes the main photo when the product has none yet; the rest are extra photos.
+// Each item is a File or an already-resized picture. Returns how many failed and the last error message.
+async function uploadPhotos(id, items, hasMain, onProgress) {
+    let failed = 0, error = '', mainDone = hasMain;
+    for (let i = 0; i < items.length; i++) {
+        if (onProgress) onProgress(i + 1, items.length);
+        try {
+            const data = typeof items[i] === 'string' ? items[i] : await productPhotoFromFile(items[i]);
+            const r = await api(mainDone ? `/api/products/${id}/photos` : `/api/products/${id}/image`, { method: 'POST', body: JSON.stringify({ image: data }) });
+            if (r.success) mainDone = true; else { failed++; error = r.error || 'server error'; }
+        } catch (err) { console.error(err); failed++; error = 'not a picture'; }
+    }
+    return { failed, error };
+}
+
+let newProductPhotos = []; // resized pictures waiting to be saved with the new product
+function updatePhotoHint() {
+    const n = newProductPhotos.length, el = $('#photoHint'), computer = isComputerCat($('#category').value);
+    if (computer) { el.textContent = n >= 5 ? `${n} photos selected. Good.` : `Laptops and PCs should have at least 5 photos (${n} selected).`; el.style.color = n >= 5 ? '#15803d' : '#b45309'; }
+    else { el.textContent = n ? `${n} photo${n > 1 ? 's' : ''} selected. The first one is the main picture.` : ''; el.style.color = ''; }
+}
 $('#product_photo').addEventListener('change', async e => {
-    const f = e.target.files[0]; newProductPhoto = null;
-    if (!f) { $('#preview').innerHTML = '<i class="fa-regular fa-image"></i>'; return; }
+    const all = [...e.target.files], files = all.slice(0, 8); newProductPhotos = [];
+    const prev = $('#preview'), empty = '<i class="fa-regular fa-image"></i>';
+    if (!files.length) { prev.innerHTML = empty; updatePhotoHint(); return; }
+    if (all.length > 8) say('Only the first 8 pictures are used.', true);
     try {
-        newProductPhoto = await productPhotoFromFile(f);
-        $('#preview').innerHTML = `<img src="${newProductPhoto}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">`;
-    } catch (err) { console.error(err); e.target.value = ''; say('Please choose a JPG, PNG or WebP picture.', true); $('#preview').innerHTML = '<i class="fa-regular fa-image"></i>'; }
+        for (const f of files) newProductPhotos.push(await productPhotoFromFile(f));
+        prev.innerHTML = `<img src="${newProductPhotos[0]}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">`;
+    } catch (err) { console.error(err); e.target.value = ''; newProductPhotos = []; say('Please choose JPG, PNG or WebP pictures.', true); prev.innerHTML = empty; }
+    updatePhotoHint();
 });
+$('#category').addEventListener('input', updatePhotoHint);
 const SPEC_FIELDS = [['processor', 'Processor', 'e.g. Intel Core i5-1235U'], ['ram', 'Memory (RAM)', 'e.g. 16GB DDR4'], ['storage', 'Storage', 'e.g. 512GB SSD'],
     ['screen', 'Screen', 'e.g. 14" Full HD'], ['graphics', 'Graphics', 'e.g. Intel Iris Xe'], ['os', 'Operating system', 'e.g. Windows 11 Pro'],
     ['included', 'Included', 'e.g. Keyboard and mouse'], ['other', 'More details', 'e.g. Backlit keyboard, fingerprint reader']];
@@ -549,13 +584,12 @@ form.addEventListener('submit', async e => {
         const r = await api('/api/products', { method: 'POST', body: JSON.stringify(body) });
         if (r.success) {
             let photoNote = '';
-            if (newProductPhoto && r.data && r.data.id) {
-                btn.textContent = 'Saving photo...';
-                const pr = await api(`/api/products/${r.data.id}/image`, { method: 'POST', body: JSON.stringify({ image: newProductPhoto }) });
-                if (!pr.success) photoNote = ' But the photo could not be saved (' + (pr.error || 'server error') + '). Use the Photo button on the product to try again.';
+            if (newProductPhotos.length && r.data && r.data.id) {
+                const up = await uploadPhotos(r.data.id, newProductPhotos, false, (i, n) => { btn.textContent = `Saving photo ${i} of ${n}...`; });
+                if (up.failed) photoNote = ` But ${up.failed} photo${up.failed > 1 ? 's' : ''} could not be saved (${up.error}). Open "Photos" on the product to add ${up.failed > 1 ? 'them' : 'it'} again.`;
             }
-            msg.className = photoNote ? 'err' : 'ok'; msg.textContent = 'Product added.' + photoNote; say(photoNote ? 'Product added, photo failed' : 'Product added', !!photoNote); form.reset();
-            newProductPhoto = null; $('#preview').innerHTML = '<i class="fa-regular fa-image"></i>'; loadProducts();
+            msg.className = photoNote ? 'err' : 'ok'; msg.textContent = 'Product added.' + photoNote; say(photoNote ? 'Product added, some photos failed' : 'Product added', !!photoNote); form.reset();
+            newProductPhotos = []; $('#preview').innerHTML = '<i class="fa-regular fa-image"></i>'; updatePhotoHint(); loadProducts();
         } else { msg.className = 'err'; msg.textContent = r.error || 'Error adding product.'; }
     } catch (err) { console.error(err); msg.className = 'err'; msg.textContent = 'Server connection error.'; }
     finally { btn.disabled = false; btn.innerHTML = label; }
@@ -583,6 +617,33 @@ async function loadProducts() {
     }
 }
 let productsShown = 10, reviewsShown = 10;
+// The Photos panel of a product: every photo, with Make main / Delete, and an Add photos button
+function photosPanel(p) {
+    const gal = Array.isArray(p.gallery) ? p.gallery : [], ids = Array.isArray(p.gallery_ids) ? p.gallery_ids : [];
+    const total = (p.image_url ? 1 : 0) + gal.length, need = isComputerCat(p.category) ? 5 : 0;
+    const main = p.image_url ? `<div class="ph-item main"><img src="${esc(p.image_url)}" alt="" loading="lazy"><span class="ph-badge">Main</span><div class="ph-actions"><button class="btn btn-sm btn-ghost" data-act="replace-main">Replace</button></div></div>` : '';
+    const extras = gal.map((u, i) => `<div class="ph-item"><img src="${esc(u)}" alt="" loading="lazy"><div class="ph-actions"><button class="btn btn-sm btn-ghost" data-act="make-main" data-gid="${esc(ids[i])}">Make main</button><button class="btn btn-sm btn-danger" data-act="delete-photo" data-gid="${esc(ids[i])}" aria-label="Delete photo"><i class="fa-solid fa-trash"></i></button></div></div>`).join('');
+    const hint = need ? (total >= need ? `<span style="color:#15803d;font-weight:600">${total} photos. Good.</span>` : `<span style="color:#b45309;font-weight:600">Laptops and PCs should have at least 5 photos (${total} now).</span>`) : `${total} of 8 photos.`;
+    return `<div class="photos-panel"${openPhotoPanels.has(String(p.id)) ? '' : ' hidden'}>${total ? `<div class="photo-grid">${main}${extras}</div>` : '<p class="photo-note">No photos yet.</p>'}<p class="photo-note" style="margin:10px 0">${hint} You can have up to 8. The main photo is the one shown on the shop page first.</p><div class="specs-actions"><button class="btn btn-sm btn-success" data-act="add-photos"${total >= 8 ? ' disabled' : ''}><i class="fa-solid fa-plus"></i> Add photos</button></div><input type="file" class="row-photos" accept="image/*" multiple hidden><input type="file" class="row-photo" accept="image/*" hidden></div>`;
+}
+async function addPhotosToProduct(p, files) {
+    const have = (p.image_url ? 1 : 0) + (Array.isArray(p.gallery) ? p.gallery.length : 0), room = 8 - have;
+    if (room <= 0) return say('This product already has 8 photos. Delete one first.', true);
+    const use = files.slice(0, room); if (files.length > room) say(`Only ${room} more photo${room > 1 ? 's' : ''} fit. The rest are skipped.`, true);
+    const up = await uploadPhotos(p.id, use, !!p.image_url, (i, n) => say(`Uploading photo ${i} of ${n}...`));
+    say(up.failed ? `${use.length - up.failed} saved, ${up.failed} failed (${up.error})` : `${use.length} photo${use.length > 1 ? 's' : ''} saved`, !!up.failed);
+    loadProducts();
+}
+async function makeMainPhoto(id, gid) {
+    say('Changing the main photo...');
+    try { const r = await api(`/api/products/${id}/photos/${gid}/main`, { method: 'POST', body: '{}' }); r.success ? (say('Main photo changed'), loadProducts()) : say(r.error || 'Could not change the main photo', true); }
+    catch (err) { console.error(err); say('Server error', true); }
+}
+async function deleteExtraPhoto(id, gid) {
+    if (!window.confirm('Delete this photo?')) return;
+    try { const r = await api(`/api/products/${id}/photos/${gid}`, { method: 'DELETE' }); r.success ? (say('Photo deleted'), loadProducts()) : say(r.error || 'Could not delete the photo', true); }
+    catch (err) { console.error(err); say('Server error', true); }
+}
 function renderProducts() {
     const q = $('#productSearch').value.toLowerCase().trim(), cat = $('#productCategoryFilter').value;
     const items = productsCache.filter(p => (!cat || p.category === cat) &&
@@ -593,15 +654,17 @@ function renderProducts() {
         const sale = Number(p.discount_percent) || 0, saleLive = p.sale_price !== null && p.sale_price !== undefined;
         const saleTag = saleLive ? `<span class="tag sale">-${sale}% &middot; RM ${esc(p.sale_price)}</span>` : sale > 0 ? '<span class="tag off">Sale ended</span>' : '';
         const tag = stock <= 0 ? '<span class="tag out">Out of stock</span>' : stock <= LOW_STOCK ? '<span class="tag">Low stock</span>' : '';
+        const nPhotos = (p.image_url ? 1 : 0) + (Array.isArray(p.gallery) ? p.gallery.length : 0);
+        const photoTag = isComputerCat(p.category) && nPhotos < 5 ? `<span class="tag">${nPhotos}/5 photos</span>` : '';
         return `<div class="row" data-id="${esc(p.id)}">
             ${p.image_url ? `<img src="${esc(p.image_url)}" class="thumb" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<div class="thumb"></div>'}
-            <div class="row-main"><strong>${esc(p.name)}</strong>${tag}${saleTag}<br><small>${esc(p.category || 'General')}${p.subcategory ? ' &rsaquo; ' + esc(p.subcategory) : ''}${cond ? ' &middot; ' + esc(cond) : ''}</small></div>
+            <div class="row-main"><strong>${esc(p.name)}</strong>${tag}${saleTag}${photoTag}<br><small>${esc(p.category || 'General')}${p.subcategory ? ' &rsaquo; ' + esc(p.subcategory) : ''}${cond ? ' &middot; ' + esc(cond) : ''}</small></div>
             <div class="row-edit">
                 <label>RM <input type="number" step="0.01" min="0" class="edit" data-f="price" value="${esc(p.price)}"></label>
                 <label>Stock <input type="number" min="0" class="edit" data-f="stock" value="${esc(p.stock_quantity)}"></label>
                 <label>Condition <select class="edit" data-f="condition"><option value=""${!cond ? ' selected' : ''}>Not set</option><option value="Brand New"${cond === 'Brand New' ? ' selected' : ''}>Brand New</option><option value="Refurbished"${cond === 'Refurbished' ? ' selected' : ''}>Refurbished</option></select></label>
                 <label>Type <input type="text" class="edit" data-f="subcategory" list="subcategoryList" maxlength="60" value="${esc(p.subcategory || '')}" placeholder="e.g. Mouse" style="width:130px"></label>
-                <button class="btn btn-sm btn-ghost" data-act="change-photo"><i class="fa-solid fa-camera"></i> Photo</button><input type="file" class="row-photo" accept="image/*" hidden>
+                <button class="btn btn-sm btn-ghost" data-act="toggle-photos"><i class="fa-solid fa-camera"></i> Photos (${nPhotos})</button>
                 <button class="btn btn-sm btn-ghost" data-act="toggle-sale">Sale${sale ? ' (-' + sale + '%)' : ''}</button>
                 <button class="btn btn-sm btn-ghost" data-act="toggle-specs">Specs${nSpecs ? ' (' + nSpecs + ')' : ''}</button>
                 <button class="btn btn-sm btn-success" data-act="save-product">Save</button>
@@ -615,7 +678,7 @@ function renderProducts() {
                 <p class="photo-note sale-preview" data-price="${esc(p.price)}"></p>
                 <div class="specs-actions"><button class="btn btn-sm btn-success" data-act="save-sale">Save sale</button> <button class="btn btn-sm btn-ghost" data-act="remove-sale">Remove sale</button></div>
             </div>
-            <div class="specs-panel" hidden><div class="spec-grid">${specInputs(specs)}</div><div class="specs-actions"><button class="btn btn-sm btn-success" data-act="save-specs">Save specs</button></div></div></div>`;
+            <div class="specs-panel" hidden><div class="spec-grid">${specInputs(specs)}</div><div class="specs-actions"><button class="btn btn-sm btn-success" data-act="save-specs">Save specs</button></div></div>${photosPanel(p)}</div>`;
     }).join('') : `<div class="empty">${productsCache.length ? 'No products match your search.' : 'No products yet. Add your first one above.'}</div>`;
 }
 $('#productSearch').addEventListener('input', () => { productsShown = 10; renderProducts(); });
@@ -1164,6 +1227,12 @@ document.addEventListener('change', async e => {
     } catch (err) { console.error(err); say('Please choose a JPG, PNG or WebP picture.', true); }
 });
 
+document.addEventListener('change', async e => {
+    const f = e.target.closest && e.target.closest('.row-photos'); if (!f || !f.files.length) return;
+    const row = f.closest('[data-id]'), files = [...f.files]; f.value = '';
+    const p = productsCache.find(x => String(x.id) === row.dataset.id); if (p) addPhotosToProduct(p, files);
+});
+
 /* ---------- One click handler for every button ---------- */
 document.addEventListener('click', e => {
     const pg = e.target.closest('.pager button');
@@ -1174,7 +1243,11 @@ document.addEventListener('click', e => {
         case 'refresh-products': loadProducts(); break;
         case 'refresh-repairs': loadRepairs(); break;
         case 'save-product': saveProduct(row, b); break;
-        case 'change-photo': $('.row-photo', row).click(); break;
+        case 'toggle-photos': { const panel = $('.photos-panel', row); panel.hidden = !panel.hidden; panel.hidden ? openPhotoPanels.delete(row.dataset.id) : openPhotoPanels.add(row.dataset.id); break; }
+        case 'replace-main': $('.row-photo', row).click(); break;
+        case 'add-photos': $('.row-photos', row).click(); break;
+        case 'make-main': makeMainPhoto(row.dataset.id, b.dataset.gid); break;
+        case 'delete-photo': deleteExtraPhoto(row.dataset.id, b.dataset.gid); break;
         case 'delete-product': deleteProduct(id); break;
         case 'toggle-specs': { const panel = $('.specs-panel', row); panel.hidden = !panel.hidden; break; }
         case 'save-specs': saveSpecs(row, b); break;
