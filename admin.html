@@ -976,10 +976,13 @@ async function deleteReview(id) {
 /* ---------- Google link and rating ---------- */
 /* ---------- Festive theme ---------- */
 const THEME_NAMES = { christmas: 'Christmas', hariraya: 'Hari Raya', deepavali: 'Deepavali', cny: 'Chinese New Year' };
-function syncThemeOptions() {
+function syncThemeOptions(userClicked) {
     $$('.theme-opt').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
-    const v = ($('input[name="theme"]:checked') || {}).value || '';
+    const v = ($('input[name="theme"]:checked') || {}).value || '', sw = $('#theme_on');
+    if (!v) { sw.checked = false; sw.disabled = true; }          // No theme = nothing shows
+    else { if (sw.disabled && userClicked) sw.checked = true; sw.disabled = false; }  // picking a festival switches it on
     $('#themePreview').href = v ? 'index.html?theme=' + v : 'index.html';
+    $('#themePreview').style.display = v ? '' : 'none';
 }
 function showThemeStatus(d) {
     const name = THEME_NAMES[d.theme]; let t;
@@ -998,16 +1001,15 @@ async function loadTheme() {
         syncThemeOptions(); showThemeStatus(d);
     } catch (err) { console.error(err); }
 }
-$('#themeOptions').addEventListener('change', syncThemeOptions);
+$('#themeOptions').addEventListener('change', () => syncThemeOptions(true));
 $('#themeForm').addEventListener('submit', async e => {
     e.preventDefault();
     const btn = $('#themeSaveBtn'), out = $('#themeMessage'), label = btn.innerHTML; out.className = ''; out.textContent = '';
     const theme = ($('input[name="theme"]:checked') || {}).value || '';
-    if ($('#theme_on').checked && !theme) { out.className = 'err'; out.textContent = 'Please choose a theme first, or switch it off.'; return; }
     btn.disabled = true; btn.textContent = 'Saving...';
     try {
-        const r = await api('/api/theme', { method: 'PUT', body: JSON.stringify({ theme, enabled: $('#theme_on').checked, start: $('#theme_start').value, end: $('#theme_end').value, greeting: $('#theme_greeting').value.trim() }) });
-        if (r.success) { out.className = 'ok'; out.textContent = 'Saved. Your website shows the change within about a minute.'; say('Theme saved'); loadTheme(); }
+        const r = await api('/api/theme', { method: 'PUT', body: JSON.stringify({ theme, enabled: !!theme && $('#theme_on').checked, start: $('#theme_start').value, end: $('#theme_end').value, greeting: $('#theme_greeting').value.trim() }) });
+        if (r.success) { out.className = 'ok'; out.textContent = theme ? 'Saved. Your website shows the change within about a minute.' : 'Saved. The theme is turned off. Your website goes back to normal within about a minute.'; say(theme ? 'Theme saved' : 'Theme turned off'); loadTheme(); }
         else { out.className = 'err'; out.textContent = r.error || 'Could not save the theme.'; }
     } catch (err) { console.error(err); out.className = 'err'; out.textContent = 'Server error. Please try again.'; }
     finally { btn.disabled = false; btn.innerHTML = label; }
