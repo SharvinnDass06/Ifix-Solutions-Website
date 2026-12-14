@@ -838,9 +838,8 @@ function startThemeFx(name) {
     {
       const deco = THEME_DECO[name].map((svg, i) => `<span class="td" style="--d:${i}">${svg}</span>`).join('');
       const bar = document.createElement('div'); bar.id = 'themeBanner'; bar.className = 'theme-banner t-' + name; bar.setAttribute('role', 'note');
-      bar.innerHTML = `<div class="tb-side left">${deco}</div><p class="tb-text"></p><div class="tb-side right">${deco}</div><button type="button" class="tb-close" aria-label="Close the greeting">&times;</button>`;
+      bar.innerHTML = `<div class="tb-side left">${deco}</div><p class="tb-text"></p><div class="tb-side right">${deco}</div>`;
       bar.querySelector('.tb-text').textContent = greeting || THEME_INFO[name].greeting;
-      bar.querySelector('.tb-close').addEventListener('click', () => bar.remove()); // hidden until the page is loaded again
       document.body.insertBefore(bar, document.body.firstChild);
     }
     fx = startThemeFx(name);
