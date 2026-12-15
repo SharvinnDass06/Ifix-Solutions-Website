@@ -186,7 +186,7 @@ const condBadge = p => {
 const cssUrl = u => String(u).replace(/["'()\s\\]/g, ch => encodeURIComponent(ch));
 
 function productCard(p) {
-  const st = stockInfo(p), has = hasSpecs(p);
+  const st = stockInfo(p), specs = hasSpecs(p), has = specs || (Array.isArray(p.gallery) && p.gallery.length > 0); // the popup shows specs and/or extra photos
   const open = has ? ` data-open="${esc(p.id)}"` : '';
   const img = p.image_url
     ? `<div class="pimg" style="--bg:url('${esc(cssUrl(p.image_url))}')"><img src="${esc(p.image_url)}" alt="${esc(p.name)}" class="product-img"${open} loading="lazy">${(p.gallery || []).length ? `<span class="photo-count"><i class="fa-solid fa-images" aria-hidden="true"></i> ${1 + p.gallery.length}</span>` : ''}</div>`
@@ -200,7 +200,7 @@ function productCard(p) {
         ${priceHtml(p)}
         ${stock}
         <div class="product-actions${has ? ' two' : ''}">
-          ${has ? `<button class="btn-specs" data-open="${esc(p.id)}">View specs</button>` : ''}
+          ${has ? `<button class="btn-specs" data-open="${esc(p.id)}">${specs ? 'View specs' : 'View photos'}</button>` : ''}
           <button class="btn-add-cart" data-id="${esc(p.id)}" ${st.out ? 'disabled' : ''}>${st.out ? 'Out of stock' : 'Add to cart'}</button>
         </div>
       </div>
@@ -248,7 +248,7 @@ function openProduct(id) {
       <button class="btn-add-cart pd-add" data-id="${esc(p.id)}" ${st.out ? 'disabled' : ''}><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i> ${st.out ? 'Out of stock' : 'Add to cart'}</button>
         <div class="pd-links">
           <a class="pd-link" href="https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Ask about this item</a>
-          <button type="button" class="pd-link" data-pd-share><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> <span>Share specs</span></button>
+          <button type="button" class="pd-link" data-pd-share><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> <span>${tiles ? 'Share specs' : 'Share this item'}</span></button>
         </div>
       </div>
     </div></div>`;
@@ -277,7 +277,7 @@ function setupProductModal() {
   // Share specs: opens the phone's share sheet, or copies the specs on a computer
   modal.addEventListener('click', async e => {
     const b = e.target.closest('[data-pd-share]'); if (!b) return;
-    const label = b.querySelector('span'), say = t => { label.textContent = t; setTimeout(() => { label.textContent = 'Share specs'; }, 2200); };
+    const label = b.querySelector('span'), orig = label.textContent, say = t => { label.textContent = t; setTimeout(() => { label.textContent = orig; }, 2200); };
     try {
       if (navigator.share) await navigator.share({ title: pdShare.title, text: pdShare.text, url: location.href.split('#')[0] });
       else { await navigator.clipboard.writeText(pdShare.text + '\n' + location.href.split('#')[0]); say('Copied!'); }
