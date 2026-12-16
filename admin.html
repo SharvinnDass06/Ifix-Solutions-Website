@@ -255,8 +255,10 @@ select.edit{width:132px;padding:8px 6px;text-align:left}
                         <div class="field span-2"><label for="subcategory">Subcategory (optional)</label><input type="text" id="subcategory" list="subcategoryList" maxlength="60" placeholder="e.g. Mouse, Keyboard, Headphones" autocomplete="off"><datalist id="subcategoryList"><option value="Mouse"><option value="Keyboard"><option value="Earphones"><option value="Headphones"><option value="Gaming controller"><option value="Webcam"><option value="Speaker"><option value="Microphone"><option value="Charger and cable"><option value="Laptop bag"><option value="Mouse pad"><option value="Flash drive"><option value="Other"></datalist><p class="photo-note" style="margin-top:6px">Customers see these as filter buttons when they open the category, for example Accessories &rarr; Mouse. Type the same name every time so products group together.</p></div>
                         <div class="field"><label for="price">Price (RM)</label><input type="number" step="0.01" min="0" id="price" required placeholder="e.g. 1500.00"></div>
                         <div class="field"><label for="stock_quantity">Stock quantity</label><input type="number" min="0" id="stock_quantity" required placeholder="e.g. 10"></div>
-                        <div class="field"><label for="discount_percent">Discount % (optional)</label><input type="number" id="discount_percent" min="0" max="90" step="1" placeholder="e.g. 10"></div>
+                        <div class="field"><label for="discount_percent">Discount % (optional)</label><input type="number" id="discount_percent" min="0" max="90" step="any" placeholder="e.g. 10"></div>
+                        <div class="field"><label for="discount_amount">Or amount off in RM (optional)</label><input type="number" id="discount_amount" min="0" step="0.01" placeholder="e.g. 100"></div>
                         <div class="field"><label for="sale_ends">Sale ends on (optional)</label><input type="date" id="sale_ends"></div>
+                        <p class="photo-note" id="addSaleNote" style="align-self:end;margin:0 0 12px">Type either one. The other fills in by itself from the price.</p>
                         <div class="field span-2"><label for="product_photo">Product photo</label>
                             <div class="img-row"><div class="photo-controls" style="flex:1"><input type="file" id="product_photo" accept="image/*" multiple><p class="photo-note">Choose up to 8 pictures at once from your phone or computer (JPG, PNG or WebP). The first one is the main picture. They are resized automatically.</p><p class="photo-note" id="photoHint" style="margin-top:4px;font-weight:600"></p></div><div class="preview" id="preview"><i class="fa-regular fa-image"></i></div></div>
                         </div>
@@ -640,6 +642,28 @@ const specInputs = specs => SPEC_FIELDS.map(([k, label, ph]) =>
 const readSpecInputs = root => { const o = {}; $$('[data-spec]', root).forEach(i => { const v = i.value.trim(); if (v) o[i.dataset.spec] = v; }); return o; };
 $('#addSpecs').innerHTML = specInputs({});
 
+// Discount boxes: typing a percentage fills in the RM amount and the other way round
+const saleMoney = n => (Math.round(n * 100) / 100).toFixed(2);
+let addSaleSrc = 'percent';
+function addSaleSync(from) {
+    const price = Number($('#price').value), pI = $('#discount_percent'), aI = $('#discount_amount');
+    if (from) addSaleSrc = from;
+    if (!(price > 0)) { $('#addSaleNote').textContent = 'Type either one. The other fills in by itself from the price.'; return; }
+    if (addSaleSrc === 'percent') { const v = pI.value.trim(); aI.value = v === '' || !(Number(v) >= 0) ? '' : saleMoney(price * Number(v) / 100); }
+    else { const v = aI.value.trim(); pI.value = v === '' || !(Number(v) >= 0) ? '' : String(Math.round(Number(v) / price * 10000) / 100); }
+    const off = Number(aI.value);
+    $('#addSaleNote').textContent = off > 0 ? (off > price * 0.9 ? `Too much: the most you can take off is RM ${saleMoney(Math.floor(price * 90) / 100)} (90%).` : `Customers pay RM ${saleMoney(price - off)}, you save them RM ${saleMoney(off)}.`) : 'Type either one. The other fills in by itself from the price.';
+}
+$('#discount_percent').addEventListener('input', () => addSaleSync('percent'));
+$('#discount_amount').addEventListener('input', () => addSaleSync('amount'));
+$('#price').addEventListener('input', () => addSaleSync());
+function saleFromAddForm() {
+    const price = Number($('#price').value), p = $('#discount_percent').value.trim(), a = $('#discount_amount').value.trim();
+    if (addSaleSrc === 'amount' && Number(a) > 0) return { discount_amount: Math.round(Number(a) * 100) / 100 };
+    if (p !== '' && Number(p) > 0) { const n = Number(p); return Number.isInteger(n) ? { discount_percent: n } : { discount_amount: Math.round(price * n) / 100 }; }
+    return { discount_percent: '' };
+}
+
 form.addEventListener('submit', async e => {
     e.preventDefault();
     const btn = $('#addBtn'), label = btn.innerHTML;
@@ -648,7 +672,7 @@ form.addEventListener('submit', async e => {
         name: $('#name').value.trim(), category: $('#category').value.trim(), price: $('#price').value,
         stock_quantity: $('#stock_quantity').value, image_url: $('#image_url').value.trim(),
         condition_type: $('#condition_type').value, specs: readSpecInputs($('#addSpecs')),
-        discount_percent: $('#discount_percent').value, sale_ends: $('#sale_ends').value,
+        ...saleFromAddForm(), sale_ends: $('#sale_ends').value,
         subcategory: $('#subcategory').value.trim()
     };
     try {
@@ -660,7 +684,7 @@ form.addEventListener('submit', async e => {
                 if (up.failed) photoNote = ` But ${up.failed} photo${up.failed > 1 ? 's' : ''} could not be saved (${up.error}). Open "Photos" on the product to add ${up.failed > 1 ? 'them' : 'it'} again.`;
             }
             msg.className = photoNote ? 'err' : 'ok'; msg.textContent = 'Product added.' + photoNote; say(photoNote ? 'Product added, some photos failed' : 'Product added', !!photoNote); form.reset();
-            newProductPhotos = []; $('#preview').innerHTML = '<i class="fa-regular fa-image"></i>'; updatePhotoHint(); loadProducts();
+            newProductPhotos = []; addSaleSrc = 'percent'; addSaleSync(); $('#preview').innerHTML = '<i class="fa-regular fa-image"></i>'; updatePhotoHint(); loadProducts();
         } else { msg.className = 'err'; msg.textContent = r.error || 'Error adding product.'; }
     } catch (err) { console.error(err); msg.className = 'err'; msg.textContent = 'Server connection error.'; }
     finally { btn.disabled = false; btn.innerHTML = label; }
@@ -723,6 +747,9 @@ function renderProducts() {
     $('#admin-product-list').innerHTML = items.length ? items.slice(0, productsShown).map(p => {
         const stock = Number(p.stock_quantity), cond = p.condition_type || '', specs = parseSpecs(p), nSpecs = Object.keys(specs).length;
         const sale = Number(p.discount_percent) || 0, saleLive = p.sale_price !== null && p.sale_price !== undefined;
+        const saleAmt = Number(p.discount_amount) || 0, listPrice = Number(p.price) || 0;
+        const pctShown = saleAmt > 0 && listPrice > 0 ? String(Math.round(saleAmt / listPrice * 10000) / 100) : (sale || '');
+        const amtShown = saleAmt > 0 ? saleAmt.toFixed(2) : (sale > 0 && listPrice > 0 ? (Math.round(listPrice * sale) / 100).toFixed(2) : '');
         const saleTag = saleLive ? `<span class="tag sale">-${sale}% &middot; RM ${esc(p.sale_price)}</span>` : sale > 0 ? '<span class="tag off">Sale ended</span>' : '';
         const tag = stock <= 0 ? '<span class="tag out">Out of stock</span>' : stock <= LOW_STOCK ? '<span class="tag">Low stock</span>' : '';
         const nPhotos = (p.image_url ? 1 : 0) + (Array.isArray(p.gallery) ? p.gallery.length : 0);
@@ -741,11 +768,13 @@ function renderProducts() {
                 <button class="btn btn-sm btn-success" data-act="save-product">Save</button>
                 <button class="btn btn-sm btn-danger" data-act="delete-product" aria-label="Delete product"><i class="fa-solid fa-trash"></i></button>
             </div>
-            <div class="sale-panel" hidden>
+            <div class="sale-panel" hidden data-src="${saleAmt > 0 ? 'amount' : 'percent'}">
                 <div class="spec-grid">
-                    <div class="field"><label>Discount % (0 = no sale)</label><input type="number" min="0" max="90" step="1" data-sale="percent" value="${sale || ''}" placeholder="e.g. 10"></div>
+                    <div class="field"><label>Discount % (0 = no sale)</label><input type="number" min="0" max="90" step="any" data-sale="percent" value="${pctShown}" placeholder="e.g. 10"></div>
+                    <div class="field"><label>Or amount off in RM</label><input type="number" min="0" step="0.01" data-sale="amount" value="${amtShown}" placeholder="e.g. 100"></div>
                     <div class="field"><label>Sale ends on (optional)</label><input type="date" data-sale="ends" value="${esc(p.sale_ends || '')}"></div>
                 </div>
+                <p class="photo-note" style="margin:6px 0 0">Type either one. The other fills in by itself from the price.</p>
                 <p class="photo-note sale-preview" data-price="${esc(p.price)}"></p>
                 <div class="specs-actions"><button class="btn btn-sm btn-success" data-act="save-sale">Save sale</button> <button class="btn btn-sm btn-ghost" data-act="remove-sale">Remove sale</button></div>
             </div>
@@ -783,18 +812,46 @@ async function saveSpecs(row, btn) {
     finally { btn.disabled = false; }
 }
 function salePreview(panel) {
-    const note = $('.sale-preview', panel), pct = Number($('[data-sale="percent"]', panel).value), price = Number(note.dataset.price);
-    note.textContent = pct > 0 && pct <= 90 && price > 0 ? `New price: RM ${(Math.round(price * (100 - pct)) / 100).toFixed(2)} (normal price RM ${price.toFixed(2)})` : '';
+    const note = $('.sale-preview', panel), price = Number(note.dataset.price), off = saleOff(panel, price);
+    if (!(off > 0) || !(price > 0)) { note.textContent = ''; return; }
+    note.textContent = off > price * 0.9 ? `Too much: the most you can take off is RM ${saleMoney(Math.floor(price * 90) / 100)} (90% of the price).`
+        : `New price: RM ${saleMoney(price - off)} (normal price RM ${saleMoney(price)}). You save RM ${saleMoney(off)} (${Math.round(off / price * 10000) / 100}%).`;
 }
-document.addEventListener('input', e => { const i = e.target.closest('[data-sale="percent"]'); if (i) salePreview(i.closest('.sale-panel')); });
+// How much (in RM) the boxes take off, going by the box that was typed in last
+function saleOff(panel, price) {
+    const pI = $('[data-sale="percent"]', panel), aI = $('[data-sale="amount"]', panel);
+    return panel.dataset.src === 'amount' ? Number(aI.value) : Math.round(price * Number(pI.value || 0)) / 100;
+}
+document.addEventListener('input', e => {
+    const i = e.target.closest('[data-sale="percent"], [data-sale="amount"]'); if (!i) return;
+    const panel = i.closest('.sale-panel'), price = Number($('.sale-preview', panel).dataset.price), pI = $('[data-sale="percent"]', panel), aI = $('[data-sale="amount"]', panel);
+    panel.dataset.src = i === aI ? 'amount' : 'percent';
+    if (price > 0) {
+        if (panel.dataset.src === 'percent') { const v = pI.value.trim(); aI.value = v === '' || !(Number(v) >= 0) ? '' : saleMoney(price * Number(v) / 100); }
+        else { const v = aI.value.trim(); pI.value = v === '' || !(Number(v) >= 0) ? '' : String(Math.round(Number(v) / price * 10000) / 100); }
+    }
+    salePreview(panel);
+});
 async function saveSale(row, btn, remove) {
     const p = productsCache.find(x => String(x.id) === row.dataset.id); if (!p) return;
-    const panel = $('.sale-panel', row), raw = remove ? '0' : $('[data-sale="percent"]', panel).value.trim(), pct = raw === '' ? 0 : Number(raw);
-    if (!Number.isInteger(pct) || pct < 0 || pct > 90) return say('Enter a whole number from 0 to 90', true);
+    const panel = $('.sale-panel', row), price = Number(p.price), ends = $('[data-sale="ends"]', panel).value;
+    let body, msg;
+    if (remove) { body = { discount_percent: 0, sale_ends: '' }; msg = 'Sale removed'; }
+    else {
+        const off = saleOff(panel, price), pctRaw = $('[data-sale="percent"]', panel).value.trim(), amtRaw = $('[data-sale="amount"]', panel).value.trim();
+        if ((panel.dataset.src === 'amount' ? amtRaw : pctRaw) === '' || off === 0) { body = { discount_percent: 0, sale_ends: '' }; msg = 'Sale removed'; }
+        else {
+            if (!(off > 0) || !isFinite(off)) return say('Enter a discount as a percentage or an amount in RM', true);
+            if (off > price * 0.9 + 1e-9) return say(`The most you can take off is RM ${saleMoney(Math.floor(price * 90) / 100)} (90%)`, true);
+            const pct = Number(pctRaw);
+            body = panel.dataset.src !== 'amount' && Number.isInteger(pct) ? { discount_percent: pct, sale_ends: ends } : { discount_amount: Math.round(off * 100) / 100, sale_ends: ends };
+            msg = `Sale saved: RM ${saleMoney(off)} off (${Math.round(off / price * 10000) / 100}%)`;
+        }
+    }
     btn.disabled = true;
     try {
-        const r = await api(`/api/products/${p.id}`, { method: 'PATCH', body: JSON.stringify({ discount_percent: pct, sale_ends: pct ? $('[data-sale="ends"]', panel).value : '' }) });
-        r.success ? (say(pct ? `Sale saved: ${pct}% off` : 'Sale removed'), loadProducts()) : say(r.error || 'Failed to save the sale', true);
+        const r = await api(`/api/products/${p.id}`, { method: 'PATCH', body: JSON.stringify(body) });
+        r.success ? (say(msg), loadProducts()) : say(r.error || 'Failed to save the sale', true);
     } catch (err) { console.error(err); say('Server error while saving', true); }
     finally { btn.disabled = false; }
 }
@@ -1134,9 +1191,9 @@ async function exportExcel() {
         const specOf = p => parseSpecs(p);
         const sheets = [
             { name: 'Products', cols: [{ h: 'ID', w: 7 }, { h: 'Name', w: 36, t: 'wrap' }, { h: 'Category', w: 26 }, { h: 'Subcategory', w: 26 }, { h: 'Condition', w: 14 }, { h: 'Price (RM)', w: 12, t: 'money' }, { h: 'Sale price (RM)', w: 14, t: 'money' },
-                { h: 'Discount %', w: 11 }, { h: 'Sale ends', w: 13 }, { h: 'Stock', w: 8 }, { h: 'Processor', w: 24, t: 'wrap' }, { h: 'Memory (RAM)', w: 16, t: 'wrap' }, { h: 'Storage', w: 16, t: 'wrap' }, { h: 'Screen', w: 20, t: 'wrap' },
+                { h: 'Discount %', w: 11 }, { h: 'Discount (RM)', w: 13, t: 'money' }, { h: 'Sale ends', w: 13 }, { h: 'Stock', w: 8 }, { h: 'Processor', w: 24, t: 'wrap' }, { h: 'Memory (RAM)', w: 16, t: 'wrap' }, { h: 'Storage', w: 16, t: 'wrap' }, { h: 'Screen', w: 20, t: 'wrap' },
                 { h: 'Graphics', w: 22, t: 'wrap' }, { h: 'Operating system', w: 18, t: 'wrap' }, { h: 'Included', w: 26, t: 'wrap' }, { h: 'More details', w: 40, t: 'wrap' }, { h: 'Photos', w: 8 }, { h: 'Main photo link', w: 50 }],
-              rows: prods.map(p => { const s = specOf(p); return [BK.num(p.id), p.name, p.category, p.subcategory || '', p.condition_type || '', BK.num(p.price), BK.num(p.sale_price), BK.num(p.discount_percent) || null, p.sale_ends || '', BK.num(p.stock_quantity),
+              rows: prods.map(p => { const s = specOf(p); return [BK.num(p.id), p.name, p.category, p.subcategory || '', p.condition_type || '', BK.num(p.price), BK.num(p.sale_price), BK.num(p.discount_percent) || null, BK.num(p.discount_amount) || null, p.sale_ends || '', BK.num(p.stock_quantity),
                 s.processor, s.ram, s.storage, s.screen, s.graphics, s.os, s.included, s.other, (p.image_url ? 1 : 0) + (Array.isArray(p.gallery) ? p.gallery.length : 0), p.image_url || '']; }) },
             { name: 'Orders', cols: [{ h: 'Order no.', w: 10 }, { h: 'Date placed', w: 20 }, { h: 'Customer', w: 24 }, { h: 'Phone', w: 16 }, { h: 'Items', w: 60, t: 'wrap' }, { h: 'Total (RM)', w: 12, t: 'money' }, { h: 'Status', w: 12 }, { h: 'Customer note', w: 40, t: 'wrap' }],
               rows: orders.map(o => { let items = o.items; if (typeof items === 'string') { try { items = JSON.parse(items); } catch (e) { items = []; } } if (!Array.isArray(items)) items = [];
