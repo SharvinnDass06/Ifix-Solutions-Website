@@ -740,18 +740,22 @@ const THEME_INFO = {
   christmas: { name: 'Christmas', greeting: 'Merry Christmas from I FIX SOLUTIONS!' },
   hariraya: { name: 'Hari Raya', greeting: 'Selamat Hari Raya! Maaf zahir dan batin.' },
   deepavali: { name: 'Deepavali', greeting: 'Happy Deepavali! May your life be filled with light.' },
-  cny: { name: 'Chinese New Year', greeting: 'Gong Xi Fa Cai! Happy Chinese New Year!' }
+  cny: { name: 'Chinese New Year', greeting: 'Gong Xi Fa Cai! Happy Chinese New Year!' },
+  newyear: { name: 'Happy New Year', greeting: `Happy New Year ${(() => { const d = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }); return Number(d.slice(0, 4)) + (d.slice(5, 7) === '12' ? 1 : 0); })()}! Thank you for your support.` }
 };
 const bauble = c => `<svg viewBox="0 0 40 60" aria-hidden="true"><line x1="20" y1="0" x2="20" y2="12" stroke="#e5e7eb" stroke-width="1.5"/><rect x="15" y="10" width="10" height="7" rx="1.5" fill="#facc15"/><circle cx="20" cy="38" r="19" fill="${c}"/><path d="M8 32q12-12 24 0" stroke="#fff" stroke-width="2.2" fill="none" opacity=".45"/><circle cx="13" cy="30" r="4" fill="#fff" opacity=".35"/></svg>`;
 const SVG_KETUPAT = `<svg viewBox="0 0 40 62" aria-hidden="true"><line x1="20" y1="0" x2="20" y2="9" stroke="#fde68a" stroke-width="1.5"/><polygon points="20,9 36,29 20,49 4,29" fill="#22c55e" stroke="#14532d" stroke-width="1.6"/><path d="M12 19l16 20M28 19L12 39M20 9v40M4 29h32" stroke="#dcfce7" stroke-width="1.2" fill="none" opacity=".85"/><path d="M20 49l-5 11M20 49v11M20 49l5 11" stroke="#22c55e" stroke-width="2.2" stroke-linecap="round"/></svg>`;
 const SVG_MOON = `<svg viewBox="0 0 48 62" aria-hidden="true"><line x1="22" y1="0" x2="22" y2="10" stroke="#fde68a" stroke-width="1.5"/><path d="M28 10A25 25 0 1 0 28 54A20 20 0 1 1 28 10Z" fill="#fde047" stroke="#ca8a04" stroke-width="1"/><polygon points="38,24 40,30 46,30 41,34 43,40 38,36 33,40 35,34 30,30 36,30" fill="#fde047"/></svg>`;
 const SVG_DIYA = `<svg viewBox="0 0 48 44" aria-hidden="true"><path d="M3 22q21 24 42 0q-21 8-42 0z" fill="#b45309" stroke="#78350f" stroke-width="1.4"/><path d="M3 22q21 8 42 0q-21-8-42 0z" fill="#f59e0b"/><g class="flame"><path d="M24 2q9 11 0 19q-9-8 0-19z" fill="#fde047"/><path d="M24 9q5 6 0 11q-5-5 0-11z" fill="#f97316"/></g></svg>`;
 const SVG_LANTERN = `<svg viewBox="0 0 40 62" aria-hidden="true"><line x1="20" y1="0" x2="20" y2="8" stroke="#facc15" stroke-width="2"/><rect x="13" y="7" width="14" height="5" rx="1.5" fill="#facc15"/><ellipse cx="20" cy="30" rx="17" ry="17" fill="#ef4444" stroke="#facc15" stroke-width="1.6"/><path d="M20 13q-11 17 0 34M20 13q11 17 0 34" stroke="#facc15" stroke-width="1.1" fill="none" opacity=".75"/><rect x="13" y="46" width="14" height="4" rx="1.5" fill="#facc15"/><path d="M20 50v10M15 50v7M25 50v7" stroke="#facc15" stroke-width="2" stroke-linecap="round"/></svg>`;
+const balloon = c => `<svg viewBox="0 0 40 62" aria-hidden="true"><line x1="20" y1="0" x2="20" y2="13" stroke="#e5e7eb" stroke-width="1.4"/><path d="M17 17l3-4 3 4z" fill="${c}"/><ellipse cx="20" cy="35" rx="14" ry="18" fill="${c}"/><ellipse cx="14.5" cy="28" rx="4" ry="6.5" fill="#fff" opacity=".35"/></svg>`;
+const SVG_GOLDSTAR = `<svg viewBox="0 0 44 62" aria-hidden="true"><line x1="22" y1="0" x2="22" y2="14" stroke="#fde68a" stroke-width="1.5"/><polygon points="22,12 27,26 42,26 30,35 34,50 22,41 10,50 14,35 2,26 17,26" fill="#fbbf24" stroke="#f59e0b" stroke-width="1.2" stroke-linejoin="round"/><polygon points="22,19 24.5,27 33,27 26,32 28.5,40 22,35 15.5,40 18,32 11,27 19.5,27" fill="#fde68a" opacity=".75"/></svg>`;
 const THEME_DECO = {
   christmas: [bauble('#dc2626'), bauble('#16a34a'), bauble('#facc15')],
   hariraya: [SVG_KETUPAT, SVG_MOON, SVG_KETUPAT],
   deepavali: [SVG_DIYA, SVG_DIYA, SVG_DIYA],
-  cny: [SVG_LANTERN, SVG_LANTERN, SVG_LANTERN]
+  cny: [SVG_LANTERN, SVG_LANTERN, SVG_LANTERN],
+  newyear: [balloon('#f59e0b'), SVG_GOLDSTAR, balloon('#3b82f6')]
 };
 
 // One small animation per festival, drawn on a see-through canvas that never blocks clicks
@@ -812,6 +816,32 @@ const THEME_FX = {
         else { dragon.t += dt; dragon.x += dir * 135 * dt; fxDragon(ctx, dragon.x, dragon.y, dragon.t, dir, s);
           if ((dir > 0 && dragon.x > W + 140) || (dir < 0 && dragon.x < -140)) { dragon = null; wait = 14 + Math.random() * 10; } } } }; }
 };
+THEME_FX.newyear = () => { let bursts = [], conf = [], wait = .6, small = false, Rf = Math.random;
+  const cols = ['#f59e0b', '#ef4444', '#3b82f6', '#ec4899', '#22c55e', '#a855f7', '#eab308'], pick = () => cols[Math.floor(Math.random() * cols.length)];
+  return {
+    init(W, H, sm, R) { small = sm; Rf = R; bursts = []; wait = .6;
+      conf = Array.from({ length: sm ? 22 : 44 }, () => ({ x: R(0, W), y: R(-H, H), w: R(5, 9), h: R(3, 6), v: R(30, 70), ph: R(0, 6.28), rot: R(0, 6.28), c: pick() })); },
+    frame(ctx, dt, t, W, H) {
+      wait -= dt;
+      if (wait <= 0) { // a new firework
+        wait = small ? Rf(1.6, 2.8) : Rf(.9, 1.9);
+        const cx = Rf(.1 * W, .9 * W), cy = Rf(.12 * H, .5 * H), n = small ? 18 : 32, c1 = pick(), c2 = pick();
+        bursts.push({ c1, c2, ps: Array.from({ length: n }, (_, i) => { const a = i / n * 6.283 + Rf(-.1, .1), sp = Rf(95, 200) * (i % 2 ? 1 : .6); return { x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, c: i % 2 ? c1 : c2 }; }) });
+      }
+      for (const c of conf) { c.y += c.v * dt; c.rot += dt * 3; if (c.y > H + 10) { c.y = -10; c.x = Math.random() * W; }
+        ctx.save(); ctx.translate(c.x + Math.sin(t + c.ph) * 18, c.y); ctx.rotate(c.rot); ctx.globalAlpha = .9; ctx.fillStyle = c.c; ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h); ctx.restore(); }
+      for (let b = bursts.length - 1; b >= 0; b--) {
+        let alive = false;
+        for (const p of bursts[b].ps) {
+          if (p.life <= 0) continue; alive = true;
+          p.vy += 90 * dt; p.vx *= .985; p.vy *= .985; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt * .55;
+          ctx.globalAlpha = Math.max(p.life, 0); ctx.strokeStyle = p.c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x - p.vx * .04, p.y - p.vy * .035); ctx.lineTo(p.x, p.y); ctx.stroke();
+          ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, 1.4 + 2 * Math.max(p.life, 0), 0, 6.283); ctx.fill();
+        }
+        if (!alive) bursts.splice(b, 1);
+      }
+      ctx.globalAlpha = 1;
+    } }; };
 function startThemeFx(name) {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
   const cv = document.createElement('canvas'), ctx = cv.getContext('2d'); if (!ctx) return null;

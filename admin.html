@@ -374,7 +374,7 @@ select.edit{width:132px;padding:8px 6px;text-align:left}
         <div id="tab-theme" hidden>
             <section class="card">
                 <div class="card-head"><h2>Festive website theme</h2></div>
-                <p class="hint">Pick a festival and switch it on. Visitors then see a greeting bar at the top of your website and a light animation (falling snow, ketupat, glowing lamps or a flying dragon). Only one theme can show at a time, and visitors can switch the animation off with a small button.</p>
+                <p class="hint">Pick a festival and switch it on. Visitors then see a greeting bar at the top of your website and a light animation (falling snow, ketupat, glowing lamps, a flying dragon or fireworks). Only one theme can show at a time, and visitors can switch the animation off with a small button.</p>
                 <form id="themeForm">
                     <div class="theme-options" id="themeOptions" role="radiogroup" aria-label="Theme">
                         <label class="theme-opt"><input type="radio" name="theme" value=""><i class="fa-solid fa-ban"></i><strong>No theme</strong><small>Normal website</small></label>
@@ -382,6 +382,7 @@ select.edit{width:132px;padding:8px 6px;text-align:left}
                         <label class="theme-opt"><input type="radio" name="theme" value="hariraya"><i class="fa-solid fa-moon"></i><strong>Hari Raya</strong><small>Ketupat, moon and stars</small></label>
                         <label class="theme-opt"><input type="radio" name="theme" value="deepavali"><i class="fa-solid fa-fire-flame-curved"></i><strong>Deepavali</strong><small>Glowing lamps and sparks</small></label>
                         <label class="theme-opt"><input type="radio" name="theme" value="cny"><i class="fa-solid fa-dragon"></i><strong>Chinese New Year</strong><small>Lanterns and a flying dragon</small></label>
+                        <label class="theme-opt"><input type="radio" name="theme" value="newyear"><i class="fa-solid fa-champagne-glasses"></i><strong>Happy New Year</strong><small>Fireworks, confetti and balloons</small></label>
                     </div>
                     <div class="form-grid">
                         <div class="field span-2"><label class="switch-row"><input type="checkbox" id="theme_on"><span>Show the theme on my website</span></label></div>
@@ -1071,7 +1072,7 @@ async function deleteReview(id) {
 
 /* ---------- Google link and rating ---------- */
 /* ---------- Festive theme ---------- */
-const THEME_NAMES = { christmas: 'Christmas', hariraya: 'Hari Raya', deepavali: 'Deepavali', cny: 'Chinese New Year' };
+const THEME_NAMES = { christmas: 'Christmas', hariraya: 'Hari Raya', deepavali: 'Deepavali', cny: 'Chinese New Year', newyear: 'Happy New Year' };
 function syncThemeOptions(userClicked) {
     $$('.theme-opt').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
     const v = ($('input[name="theme"]:checked') || {}).value || '', sw = $('#theme_on');
