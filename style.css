@@ -757,3 +757,4 @@ html { overflow-anchor: none; }
     .tb-side .td svg { height: 34px; }
 }
 @media (prefers-reduced-motion: reduce) { .tb-side .td, .theme-banner .flame, .theme-banner { animation: none; } }
+.hero.hero-single .hero-arrow, .hero.hero-single .hero-dots { display: none; }

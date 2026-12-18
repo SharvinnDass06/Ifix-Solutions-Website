@@ -694,25 +694,29 @@ function setupFooter() {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
 })();
 
-// Hero photo slideshow: changes every 6 seconds, the dots let visitors pick a photo
+// Hero photo slideshow: changes every 6 seconds, the dots let visitors pick a photo.
+// The pictures can be changed in the admin page (Home photos tab). With none added there, the built-in shop photos show.
 (function initHeroSlides() {
   const run = () => {
-    const slides = [...document.querySelectorAll('.hero-slide')], dots = [...document.querySelectorAll('.hero-dot')];
-    if (slides.length < 2) return;
-    let i = 0, timer = null;
+    const hero = document.querySelector('.hero'); if (!hero) return;
+    const box = hero.querySelector('.hero-slides'), dotBox = hero.querySelector('.hero-dots');
+    const builtIn = { slides: box.innerHTML, dots: dotBox.innerHTML };
+    let slides = [], dots = [], i = 0, timer = null, custom = '';
+    const refresh = () => { slides = [...hero.querySelectorAll('.hero-slide')]; dots = [...hero.querySelectorAll('.hero-dot')]; hero.classList.toggle('hero-single', slides.length < 2); };
     const show = n => {
+      if (!slides.length) return;
       i = (n + slides.length) % slides.length;
       slides.forEach((s, k) => s.classList.toggle('active', k === i));
       dots.forEach((d, k) => { d.classList.toggle('active', k === i); d.setAttribute('aria-current', k === i ? 'true' : 'false'); });
     };
     const stop = () => { clearInterval(timer); timer = null; };
-    const start = () => { stop(); if (document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; timer = setInterval(() => show(i + 1), 6000); };
-    dots.forEach((d, k) => d.addEventListener('click', () => { show(k); start(); }));
-    const prev = document.querySelector('.hero-prev'), next = document.querySelector('.hero-next');
+    const start = () => { stop(); if (slides.length < 2 || document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; timer = setInterval(() => show(i + 1), 6000); };
+    dotBox.addEventListener('click', e => { const d = e.target.closest('.hero-dot'); if (d) { show(dots.indexOf(d)); start(); } });
+    const prev = hero.querySelector('.hero-prev'), next = hero.querySelector('.hero-next');
     if (prev) prev.addEventListener('click', () => { show(i - 1); start(); });
     if (next) next.addEventListener('click', () => { show(i + 1); start(); });
     // Phones: swipe left or right on the hero to change the photo
-    const hero = document.querySelector('.hero'); let x0 = null, y0 = 0;
+    let x0 = null, y0 = 0;
     hero.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
     hero.addEventListener('touchend', e => {
       if (x0 === null) return;
@@ -720,7 +724,25 @@ function setupFooter() {
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { show(dx < 0 ? i + 1 : i - 1); start(); }
     }, { passive: true });
     document.addEventListener('visibilitychange', start);
-    show(0); start();
+
+    // Swap in the photos chosen in the admin page, or go back to the built-in ones
+    const apply = list => {
+      const sig = list.map(s => s.url).join('|'); if (sig === custom) return; custom = sig;
+      if (list.length) {
+        box.innerHTML = list.map((s, k) => `<div class="hero-slide${k ? '' : ' active'}" style="background-image: url('${esc(cssUrl(s.url))}')"></div>`).join('');
+        dotBox.innerHTML = list.map((s, k) => `<button type="button" class="hero-dot${k ? '' : ' active'}" aria-label="Show photo ${k + 1}"></button>`).join('');
+      } else { box.innerHTML = builtIn.slides; dotBox.innerHTML = builtIn.dots; }
+      refresh(); show(0); start();
+    };
+    const store = { get() { try { return JSON.parse(localStorage.getItem('ifix_hero') || 'null'); } catch (_) { return null; } }, set(v) { try { localStorage.setItem('ifix_hero', JSON.stringify(v)); } catch (_) { /* private mode */ } }, del() { try { localStorage.removeItem('ifix_hero'); } catch (_) { /* private mode */ } } };
+    refresh(); show(0); start();
+    const saved = store.get(); if (Array.isArray(saved) && saved.length) apply(saved); // the last known photos, straight away
+    fetch(`${API_BASE}/hero`).then(r => r.json()).then(j => {
+      if (!j || !Array.isArray(j.data)) return;
+      const list = j.data.filter(s => s && typeof s.url === 'string' && /^https?:\/\//.test(s.url));
+      if (list.length) store.set(list); else store.del();
+      apply(list);
+    }).catch(() => { /* offline or the server is waking up: keep what is showing */ });
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
 })();
