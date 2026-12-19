@@ -386,14 +386,18 @@ select.edit{width:132px;padding:8px 6px;text-align:left}
                 <p class="hint"><b>Tips:</b> use wide (landscape) photos, at least 1200 pixels wide. Photos that are not too bright work best, because the white words sit on top. They are resized automatically.</p>
                 <div class="hero-grid" id="heroList"></div>
                 <p class="hint" id="heroStatus" style="margin-top:14px;font-weight:600"></p>
+                <div class="field" style="max-width:480px;margin:6px 0 18px"><label for="heroFallback">When no photo is showing, the website shows</label>
+                    <select id="heroFallback"><option value="builtin">Its built-in shop photos</option><option value="plain">A plain dark background (no photo)</option></select></div>
                 <div class="form-foot">
                     <button type="button" class="btn" id="heroAddBtn"><i class="fa-solid fa-plus"></i> Add photos</button>
+                    <button type="button" class="btn btn-ghost" id="heroImportBtn"><i class="fa-solid fa-clone"></i> Copy the built-in shop photos here</button>
                     <a class="btn btn-ghost" href="index.html" target="_blank" rel="noopener"><i class="fa-solid fa-eye"></i> View website</a>
                     <div id="heroMessage" role="status"></div>
                 </div>
                 <input type="file" id="heroFiles" accept="image/*" multiple hidden>
                 <input type="file" id="heroReplace" accept="image/*" hidden>
-                <p class="hint" style="margin-top:16px">The website shows a change within about a minute. Use the arrows to change the order, <b>Hide</b> to keep a photo without showing it, and <b>Replace</b> to swap a picture for a new one.</p>
+                <p class="hint" style="margin-top:16px"><b>Want to remove the built-in photos?</b> They are part of the website, so they are not in the list above. Either add your own photos (they replace the built-in ones), or click <b>Copy the built-in shop photos here</b> so you can hide, reorder or delete them like any other photo. If you delete everything, choose above whether the website shows its built-in photos again or just a plain dark background.</p>
+                <p class="hint" style="margin-top:10px">The website shows a change within about a minute. Use the arrows to change the order, <b>Hide</b> to keep a photo without showing it, and <b>Replace</b> to swap a picture for a new one.</p>
             </section>
         </div>
 
@@ -1112,9 +1116,30 @@ function renderHero() {
     $('#heroAddBtn').disabled = n >= HERO_MAX;
 }
 async function loadHero() {
-    try { const r = await api('/api/admin/hero'); if (r.success !== false) { heroItems = asList(r); renderHero(); } }
+    try { const r = await api('/api/admin/hero'); if (r.success !== false) { heroItems = asList(r); $('#heroFallback').value = r.fallback === 'plain' ? 'plain' : 'builtin'; renderHero(); } }
     catch (err) { console.error(err); }
 }
+// Copies the three photos that are built into the website into the list, so they can be hidden, reordered or deleted
+async function heroImport() {
+    const btn = $('#heroImportBtn'), label = btn.innerHTML; heroMsg('');
+    const room = HERO_MAX - heroItems.length; if (room < 3) return heroMsg(`There is only room for ${room} more photo${room === 1 ? '' : 's'}. Delete some first, then try again.`, 'err');
+    btn.disabled = true; btn.textContent = 'Copying...';
+    try {
+        const css = await (await fetch('style.css?_=' + Date.now())).text();
+        const found = [1, 2, 3].map(n => { const m = css.match(new RegExp('--slide-' + n + ':\\s*url\\("(data:image/jpeg;base64,[A-Za-z0-9+/=]+)"\\)')); return m ? m[1] : null; }).filter(Boolean);
+        if (!found.length) throw new Error('not found');
+        let failed = 0; for (const d of found) { const r = await api('/api/hero', { method: 'POST', body: JSON.stringify({ image: d }) }); if (!r.success) failed++; }
+        await loadHero();
+        heroMsg(failed ? `${found.length - failed} copied, ${failed} failed. Try again.` : `Copied ${found.length} photos. You can now hide, reorder or delete them.`, failed ? 'err' : 'ok');
+    } catch (err) { console.error(err); heroMsg('Could not read the built-in photos. Please try again, or add your own photos instead.', 'err'); }
+    finally { btn.disabled = false; btn.innerHTML = label; }
+}
+$('#heroImportBtn').addEventListener('click', heroImport);
+$('#heroFallback').addEventListener('change', async e => {
+    heroMsg('');
+    try { const r = await api('/api/hero/fallback', { method: 'PUT', body: JSON.stringify({ fallback: e.target.value }) }); r.success ? (heroMsg('Saved. Your website shows the change within about a minute.', 'ok'), say('Saved')) : heroMsg(r.error || 'Could not save.', 'err'); }
+    catch (err) { console.error(err); heroMsg('Server error. Please try again.', 'err'); }
+});
 async function heroUpload(files, replaceId) {
     const btn = $('#heroAddBtn'), label = btn.innerHTML; heroMsg('');
     const room = HERO_MAX - heroItems.length, use = replaceId ? files.slice(0, 1) : files.slice(0, Math.max(room, 0));

@@ -701,7 +701,7 @@ function setupFooter() {
     const hero = document.querySelector('.hero'); if (!hero) return;
     const box = hero.querySelector('.hero-slides'), dotBox = hero.querySelector('.hero-dots');
     const builtIn = { slides: box.innerHTML, dots: dotBox.innerHTML };
-    let slides = [], dots = [], i = 0, timer = null, custom = '';
+    let slides = [], dots = [], i = 0, timer = null, custom = 'builtin|';
     const refresh = () => { slides = [...hero.querySelectorAll('.hero-slide')]; dots = [...hero.querySelectorAll('.hero-dot')]; hero.classList.toggle('hero-single', slides.length < 2); };
     const show = n => {
       if (!slides.length) return;
@@ -726,22 +726,24 @@ function setupFooter() {
     document.addEventListener('visibilitychange', start);
 
     // Swap in the photos chosen in the admin page, or go back to the built-in ones
-    const apply = list => {
-      const sig = list.map(s => s.url).join('|'); if (sig === custom) return; custom = sig;
+    const apply = (list, fallback) => {
+      const sig = (list.length ? '' : fallback) + '|' + list.map(s => s.url).join('|'); if (sig === custom) return; custom = sig;
       if (list.length) {
         box.innerHTML = list.map((s, k) => `<div class="hero-slide${k ? '' : ' active'}" style="background-image: url('${esc(cssUrl(s.url))}')"></div>`).join('');
         dotBox.innerHTML = list.map((s, k) => `<button type="button" class="hero-dot${k ? '' : ' active'}" aria-label="Show photo ${k + 1}"></button>`).join('');
-      } else { box.innerHTML = builtIn.slides; dotBox.innerHTML = builtIn.dots; }
+      } else if (fallback === 'plain') { box.innerHTML = ''; dotBox.innerHTML = ''; } // no photo at all: just the dark background
+      else { box.innerHTML = builtIn.slides; dotBox.innerHTML = builtIn.dots; }
       refresh(); show(0); start();
     };
     const store = { get() { try { return JSON.parse(localStorage.getItem('ifix_hero') || 'null'); } catch (_) { return null; } }, set(v) { try { localStorage.setItem('ifix_hero', JSON.stringify(v)); } catch (_) { /* private mode */ } }, del() { try { localStorage.removeItem('ifix_hero'); } catch (_) { /* private mode */ } } };
     refresh(); show(0); start();
-    const saved = store.get(); if (Array.isArray(saved) && saved.length) apply(saved); // the last known photos, straight away
+    const saved = store.get(); // the last known photos, straight away
+    if (saved) { const l = Array.isArray(saved) ? saved : (saved.list || []), f = !Array.isArray(saved) && saved.fallback === 'plain' ? 'plain' : 'builtin'; if (l.length || f === 'plain') apply(l, f); }
     fetch(`${API_BASE}/hero`).then(r => r.json()).then(j => {
       if (!j || !Array.isArray(j.data)) return;
-      const list = j.data.filter(s => s && typeof s.url === 'string' && /^https?:\/\//.test(s.url));
-      if (list.length) store.set(list); else store.del();
-      apply(list);
+      const list = j.data.filter(s => s && typeof s.url === 'string' && /^https?:\/\//.test(s.url)), fb = j.fallback === 'plain' ? 'plain' : 'builtin';
+      if (list.length || fb === 'plain') store.set({ list, fallback: fb }); else store.del();
+      apply(list, fb);
     }).catch(() => { /* offline or the server is waking up: keep what is showing */ });
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
